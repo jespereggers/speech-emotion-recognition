@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Virtual environment
+venv/
+env/
+.venv/
+
+# Model / cache
+pretrained_models/
+wav2vec2_checkpoints/
+*.pt
+*.ckpt
+*.zip
+
+# IDE
+.idea/
+
+# Data
+*.wav
+*.mp3
+*.flac
+*.csv

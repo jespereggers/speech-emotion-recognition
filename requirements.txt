@@ -1,0 +1,7 @@
+torch>=2.1.0
+torchaudio>=2.1.0
+speechbrain>=0.5.15
+transformers>=4.35.0
+huggingface-hub>=0.18.0
+soundfile>=0.12.1
+numpy>=1.25.0
