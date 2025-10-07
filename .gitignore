@@ -10,7 +10,6 @@ env/
 .venv/
 
 # Model / cache
-pretrained_models/
 wav2vec2_checkpoints/
 *.pt
 *.ckpt
@@ -25,5 +24,8 @@ wav2vec2_checkpoints/
 *.flac
 *.csv
 *.arff
-*.wavZone.Identifier
 *.joblib
+*.Identifier
+
+# ...
+pretrained_models/emotion_recog
