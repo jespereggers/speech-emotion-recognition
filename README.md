@@ -7,7 +7,7 @@ This project offers multiple pipelines for speech-emotion-recognition.
 **Prerequisite**:
 Install all dependencies in virtual environment.
 ```bash
-python3 -m venv venv
+python -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
 ```
@@ -19,7 +19,7 @@ ffmpeg -i <input .wav-path> -ar 16000 -ac 1 <output .wav-path>
 ```
 2. Predict emotion from speech
 ```bash
-python classify_emotion.py sample_16k_mono.wav
+python exec_pretrained_route.py <input .wav-path>
 ```
 
 ## Supervised Learning w/ Random Forests
@@ -37,33 +37,27 @@ ls -l /opensmile/bin/SMILExtract
 
 Make sure to extract in ``<project-folder>/training/REVDESS/``
 
-
-4. Enter route
-```bash
-cd sklearn-routes
-```
-
 **Train classifier**
 
-5. Create index for labels from RAVDESS dataset
+4. Create index for labels from RAVDESS dataset
 ```bash
-python scripts/auto-labeling.py
+python scikit_routes/scripts/auto_labeling.py
 ```
 
 6. Extract features from RAVDESS dataset
 ```bash
-python scripts/create_opensmile_features.py
+python scikit_routes/scripts/create_opensmile_features.py
 ```
 7. Combine features from openSMILE
 ```bash
-python scripts/combine_features.py
+python scikit_routes/scripts/combine_features.py
 ```
 8. Train Random Forest
 ```bash
-python scripts/train_random_forest.py
+python scikit_routes/scripts/train_random_forest.py
 ```
 
 **Predict emotion from speech**
 ```bash
-python scripts/predict_random_forest.py <input .wav-path>
+python exec_randomforest_route.py <input .wav-path>
 ```
