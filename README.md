@@ -1,9 +1,7 @@
 # Speech-Emotion-Recognition
 
 This project offers multiple pipelines for speech-emotion-recognition.
-
 ![Covered Pipelines for Speech-Emotion-Recognition](graphics/ser-pipelines.png)
-
 # Route Executions
 
 **Prerequisite**:
@@ -14,7 +12,7 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-## Neural Encoder + Pre-Trained Classifier
+## Neural Encoder + Pre-Trained Classifier (Route A)
 1. Prepare audio (WAV, mono, 16 kHz)
 ```bash
 ffmpeg -i <input .wav-path> -ar 16000 -ac 1 <output .wav-path>
@@ -24,7 +22,7 @@ ffmpeg -i <input .wav-path> -ar 16000 -ac 1 <output .wav-path>
 python exec_pretrained_route.py <input .wav-path>
 ```
 
-## Supervised Learning w/ Random Forests
+## Supervised Learning w/ Random Forests (Route C)
 
 **Prerequisites**
 1. Install [OpenSMILE](https://github.com/audeering/opensmile/releases/tag/v3.0.0)
