@@ -4,9 +4,9 @@ import numpy as np
 import os
 import sys
 
-from create_opensmile_features import wav_to_arff
+from scikit_routes.scripts.create_opensmile_features import wav_to_arff
 
-project_path = os.path.abspath(__file__).split("sklearn-routes")[0]
+project_path = os.path.abspath(__file__).split("/exec_randomforest_route.py")[0]
 
 
 def prepare_input(feature_df, model_meta):
@@ -77,6 +77,6 @@ if __name__ == "__main__":
     import argparse
     p = argparse.ArgumentParser()
     p.add_argument("wav_path", help="Path to .wav audio file")
-    p.add_argument("--model", default=project_path+"/sklearn-routes/models/rf_model.joblib")
+    p.add_argument("--model", default=project_path+"/scikit_routes/models/rf_model.joblib")
     args = p.parse_args()
     main("/"+args.wav_path, args.model)

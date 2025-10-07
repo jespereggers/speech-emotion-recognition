@@ -6,4 +6,4 @@ huggingface-hub>=0.18.0
 soundfile>=0.12.1
 numpy>=1.25.0
 pandas>=2.3.3
-skikit-learn>=1.7.2
+scikit-learn>=1.7.2

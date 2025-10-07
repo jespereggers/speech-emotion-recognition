@@ -94,11 +94,11 @@ def combine_features(features_dir, labels_csv, out_csv):
 if __name__ == "__main__":
     import argparse
 
-    project_path = os.path.abspath(__file__).split("sklearn-routes/")[0]
+    project_path = os.path.abspath(__file__).split("scikit_routes/")[0]
     p = argparse.ArgumentParser()
-    print(project_path+"/sklearn-routes/data/features")
-    p.add_argument("--features_dir", default=project_path+"/sklearn-routes/data/features")
-    p.add_argument("--labels_csv", default=project_path+"/sklearn-routes/data/labels.csv")
-    p.add_argument("--out_csv", default=project_path+"/sklearn-routes/data/combined_features.csv")
+    print(project_path+"/scikit_routes/data/features")
+    p.add_argument("--features_dir", default=project_path+"/scikit_routes/data/features")
+    p.add_argument("--labels_csv", default=project_path+"/scikit_routes/data/labels.csv")
+    p.add_argument("--out_csv", default=project_path+"/scikit_routes/data/combined_features.csv")
     args = p.parse_args()
     combine_features(args.features_dir, args.labels_csv, args.out_csv)

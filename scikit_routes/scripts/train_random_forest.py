@@ -62,10 +62,10 @@ def main(features_csv, out_model):
 
 if __name__ == "__main__":
     import argparse
-    project_path = os.path.abspath(__file__).split("sklearn-routes/")[0]
+    project_path = os.path.abspath(__file__).split("scikit_routes/")[0]
 
     p = argparse.ArgumentParser()
-    p.add_argument("--features_csv", default=project_path+"/sklearn-routes/data/combined_features.csv")
-    p.add_argument("--out_model", default=project_path+"/sklearn-routes/models/rf_model.joblib")
+    p.add_argument("--features_csv", default=project_path+"/scikit_routes/data/combined_features.csv")
+    p.add_argument("--out_model", default=project_path+"/scikit_routes/models/rf_model.joblib")
     args = p.parse_args()
     main(args.features_csv, args.out_model)

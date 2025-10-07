@@ -12,7 +12,7 @@ def get_ravdess(label_whitelist, project_path):
                 file_name = os.path.splitext(file)[0]
                 label_numb = int(file_name.split("-")[2][1])
                 if label_numb in label_whitelist:
-                    file_path = os.path.join(root, file).split("ser/")[1]
+                    file_path = os.path.join(root, file).replace(project_path, "")
                     label = RAVDESS_LABELS[label_numb]
                     matching_files.append((file_path, label))
 
@@ -20,15 +20,15 @@ def get_ravdess(label_whitelist, project_path):
 
 
 if __name__ == "__main__":
-    project_path = os.path.abspath(__file__).split("sklearn-routes")[0]
+    project_path = os.path.abspath(__file__).split("scikit_routes")[0]
 
     # Apply filter
     files = get_ravdess([1, 3, 4, 5], project_path)
 
     # Write to CSV
-    with open(project_path + "/sklearn-routes/data/labels.csv", mode="w", newline="") as f:
+    with open(project_path + "/scikit_routes/data/labels.csv", mode="w", newline="") as f:
         writer = csv.writer(f)
         writer.writerow(["filepath", "label"])
         writer.writerows(files)
 
-    print(f"Saved {len(files)} entries to " + project_path + "/sklearn-routes/data/labels.csv")
+    print(f"Saved {len(files)} entries to " + project_path + "/scikit_routes/data/labels.csv")

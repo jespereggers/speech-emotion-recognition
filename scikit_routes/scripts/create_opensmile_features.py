@@ -8,10 +8,10 @@ def wav_to_arff(wav_path, output_dir=None, smile_bin=None, config_file=None):
     Convert a single WAV file to an ARFF using OpenSMILE.
     """
     # Defaults
-    project_path = os.path.abspath(__file__).split("/sklearn-routes")[0]
+    project_path = os.path.abspath(__file__).split("/scikit_routes")[0]
     wav_path = project_path + wav_path
     if output_dir is None:
-        output_dir = os.path.join(project_path, "sklearn-routes", "data", "features")
+        output_dir = os.path.join(project_path, "scikit_routes", "data", "features")
     if smile_bin is None:
         smile_bin = f"/home/{getpass.getuser()}/opensmile/build/progsrc/smilextract/SMILExtract"
     if config_file is None:
@@ -34,8 +34,8 @@ if __name__ == "__main__":
     import pandas as pd
 
     # CSV with WAV paths
-    project_path = os.path.abspath(__file__).split("sklearn-routes/")[0]
-    csv_file = os.path.join(project_path, "sklearn-routes", "data", "labels.csv")
+    project_path = os.path.abspath(__file__).split("scikit_routes/")[0]
+    csv_file = os.path.join(project_path, "scikit_routes", "data", "labels.csv")
     df = pd.read_csv(csv_file)
 
     for idx, row in df.iterrows():
