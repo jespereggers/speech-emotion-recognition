@@ -24,3 +24,6 @@ wav2vec2_checkpoints/
 *.mp3
 *.flac
 *.csv
+*.arff
+*.wavZone.Identifier
+*.joblib

@@ -2,7 +2,7 @@
 
 This project predicts emotions (happy, sad, angry, neutral) from speech using a pre-trained SpeechBrain model (`CustomEncoderWav2vec2Classifier`) trained on IEMOCAP.
 
-## Usage
+# Route Executions
 
 1. Create and activate a virtual environment:
 ```bash
@@ -17,7 +17,11 @@ pip install -r requirements.txt
 ```bash
 ffmpeg -i input.wav -ar 16000 -ac 1 sample_16k_mono.wav
 ```
-6. Classify samples
+
+## 1. Neural Encoder + Pre-Trained Classifier
+
 ```bash
 python classify_emotion.py sample_16k_mono.wav
 ```
+
+## 2. Supervised Learning mit Random Forests
