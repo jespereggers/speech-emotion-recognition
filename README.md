@@ -2,6 +2,8 @@
 
 This project offers multiple pipelines for speech-emotion-recognition.
 
+![Covered Pipelines for Speech-Emotion-Recognition](graphics/ser-pipelines.png)
+
 # Route Executions
 
 **Prerequisite**:
