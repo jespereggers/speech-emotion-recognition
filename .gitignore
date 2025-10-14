@@ -19,6 +19,7 @@ wav2vec2_checkpoints/
 .idea/
 
 # Data
+*.npy
 *.wav
 *.mp3
 *.flac
