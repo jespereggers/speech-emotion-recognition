@@ -1,9 +1,9 @@
 import sys
 import torch
 import torch.nn.functional as F
-from wav2vec_encoder import Wav2VecEncoder
-from dataset_w2v import Wav2VecDataset
-from train_w2v import W2VCNN
+from torch_routes.wav2vec_encoder import Wav2VecEncoder
+from torch_routes.dataset_w2v import Wav2VecDataset
+from torch_routes.train_w2v import W2VCNN
 import joblib
 import pandas as pd
 

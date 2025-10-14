@@ -7,8 +7,8 @@ from sklearn.preprocessing import LabelEncoder
 from sklearn.metrics import classification_report, balanced_accuracy_score
 import joblib
 
-from dataset_w2v import Wav2VecDataset
-from wav2vec_encoder import Wav2VecEncoder
+from torch_routes.dataset_w2v import Wav2VecDataset
+from torch_routes.wav2vec_encoder import Wav2VecEncoder
 
 # small CNN for embeddings
 import torch.nn as nn
@@ -67,7 +67,7 @@ def main(labels_csv, model_out, epochs=25, batch_size=16, lr=1e-3):
     train_df, test_df = train_test_split(df, test_size=0.2, random_state=42, stratify=df['label_enc'])
     train_df, val_df = train_test_split(train_df, test_size=0.15, random_state=42, stratify=train_df['label_enc'])
 
-    project_path = os.path.abspath(__file__).split("/scikit_routes")[0]
+    project_path = os.path.abspath(__file__).split("/torch_routes")[0]
     cache_dir = project_path + "/data/w2v_cache"
 
     train_ds = Wav2VecDataset(train_df[['filepath', 'label']], encoder=encoder, cache_dir=cache_dir)

@@ -3,7 +3,7 @@ import torch
 import numpy as np
 import librosa
 from torch.utils.data import Dataset
-from wav2vec_encoder import Wav2VecEncoder
+from torch_routes.wav2vec_encoder import Wav2VecEncoder
 
 class Wav2VecDataset(Dataset):
     def __init__(self, df, encoder=None, duration=None, cache_dir=None):

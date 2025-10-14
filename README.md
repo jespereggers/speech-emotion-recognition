@@ -22,7 +22,7 @@ ffmpeg -i <input .wav-path> -ar 16000 -ac 1 <output .wav-path>
 python exec_pretrained_route.py <input .wav-path>
 ```
 
-## Supervised Learning w/ Random Forests (Route C)
+## Supervised Learning w/ Random Forests (Route B)
 
 **Prerequisites**
 1. Install [OpenSMILE](https://github.com/audeering/opensmile/releases/tag/v3.0.0)
@@ -60,4 +60,17 @@ python scikit_routes/scripts/train_random_forest.py
 **Predict emotion from speech**
 ```bash
 python exec_randomforest_route.py <input .wav-path>
+```
+
+## Convolutional Neural Network From Scratch (Route C)
+
+**Prerequisite**:
+Train custom CNN from scratch.
+```bash
+python -m torch_routes.train_w2v
+```
+
+**Predict emotion from speech**
+```bash
+python exec_torch_route.py <input .wav-path>
 ```
