@@ -28,6 +28,7 @@ wav2vec2_checkpoints/
 *.joblib
 *.Identifier
 *.log
+*.pth
 
 # ...
 pretrained_models/emotion_recog

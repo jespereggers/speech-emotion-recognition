@@ -10,6 +10,7 @@ from sklearn.utils.class_weight import compute_class_weight
 from sklearn.metrics import classification_report, balanced_accuracy_score
 from torch.utils.data import DataLoader
 import joblib
+import numpy as np
 
 from torch_routes.dataset_w2v_precomputed import PrecomputedWav2VecDataset
 
@@ -111,8 +112,9 @@ def main(labels_csv: str,
     optimizer = torch.optim.Adam(model.parameters(), lr=lr)
 
     # class weights (balanced)
-    class_weights = compute_class_weight(class_weight='balanced', classes=list(range(n_classes)),
-                                         y=train_df['label_enc'].tolist())
+    classes = np.arange(n_classes)
+    y_train = train_df['label_enc'].to_numpy()
+    class_weights = compute_class_weight(class_weight='balanced', classes=classes, y=y_train)
     class_weights = torch.tensor(class_weights, dtype=torch.float32, device=device)
     criterion = nn.CrossEntropyLoss(weight=class_weights)
 
