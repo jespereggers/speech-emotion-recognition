@@ -19,7 +19,7 @@ CREMA_D_LABELS = {
     "NEU": "neutral",
     "HAP": "happy",
     "FEA": "fearful",
-    "DIG": "disgust",
+    "DIS": "disgust",
     "ANG": "angry",
 }
 
@@ -46,7 +46,6 @@ def get_from_ravdess():
                 file_label = RAVDESS_LABELS[file_name.split("-")[2]]
                 if file_label in LABEL_WHITELIST:
                     file_path = os.path.join(root, file).replace(project_path, "")
-                    file_label = RAVDESS_LABELS[file_label]
                     matching_files.append((file_path, file_label))
 
     return matching_files

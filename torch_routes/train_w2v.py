@@ -68,7 +68,7 @@ def main(labels_csv, model_out, epochs=25, batch_size=16, lr=1e-3):
     train_df, val_df = train_test_split(train_df, test_size=0.15, random_state=42, stratify=train_df['label_enc'])
 
     project_path = os.path.abspath(__file__).split("/torch_routes")[0]
-    cache_dir = project_path + "/data/w2v_cache"
+    cache_dir = project_path + "/internal_data/w2v_cache"
 
     train_ds = Wav2VecDataset(train_df[['filepath', 'label']], encoder=encoder, cache_dir=cache_dir)
     val_ds = Wav2VecDataset(val_df[['filepath', 'label']], encoder=encoder, cache_dir=cache_dir)
@@ -140,7 +140,7 @@ if __name__ == "__main__":
     print("START")
     import argparse
     p = argparse.ArgumentParser()
-    p.add_argument("--labels_csv", default="data/labels.csv")
+    p.add_argument("--labels_csv", default="internal_data/labels.csv")
     p.add_argument("--model_out", default="torch_routes/models/w2v_cnn.pth")
     p.add_argument("--epochs", type=int, default=25)
     p.add_argument("--batch_size", type=int, default=16)

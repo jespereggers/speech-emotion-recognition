@@ -7,7 +7,7 @@ import joblib
 from torch.utils.data import DataLoader
 
 # Load CSV of samples to predict
-df = pd.read_csv("data/labels.csv")  # or any subset for testing
+df = pd.read_csv("internal_data/labels.csv")  # or any subset for testing
 
 # Load model and LabelEncoder
 checkpoint = torch.load("torch_routes/models/w2v_cnn.pth", map_location="cpu")
