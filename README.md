@@ -4,20 +4,41 @@ This project offers multiple pipelines for speech-emotion-recognition.
 ![Covered Pipelines for Speech-Emotion-Recognition](graphics/ser-pipelines.png)
 # Route Executions
 
-**Prerequisite**:
-Install all dependencies in virtual environment.
+**Prerequisites**:
+1. <ins>Install all dependencies in virtual environment.</ins>
 ```bash
 python -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
 ```
 
+2. <ins>Import training data</ins> <br>
+
+Load into `/training/`.
+```bash
+# Get RAVDESS
+wget https://zenodo.org/record/1188976/files/Audio_Speech_Actors_01-24.zip?download=1 -O RAVDESS.zip
+module load unzip
+unzip RAVDESS.zip -d ./Audio
+
+# Get CREMA-D
+git clone --filter=blob:none --sparse https://github.com/CheyneyComputerScience/CREMA-D.git
+cd CREMA-D
+git sparse-checkout set AudioWAV
+```
+Adding [TESS](https://utoronto.scholaris.ca/collections/036db644-9790-4ed0-90cc-be1dfb8a4b66) is also required by `auto_labeling.py`.
+
+3. <ins>Create labeled index of training data</ins>
+```bash
+python auto_labeling.py
+```
+
 ## Neural Encoder + Pre-Trained Classifier (Route A)
-1. Prepare audio (WAV, mono, 16 kHz)
+1. <ins>Prepare audio (WAV, mono, 16 kHz)</ins>
 ```bash
 ffmpeg -i <input .wav-path> -ar 16000 -ac 1 <output .wav-path>
 ```
-2. Predict emotion from speech
+2. <ins>Predict emotion from speech</ins>
 ```bash
 python exec_pretrained_route.py <input .wav-path>
 ```
@@ -25,34 +46,32 @@ python exec_pretrained_route.py <input .wav-path>
 ## Supervised Learning w/ Random Forests (Route B)
 
 **Prerequisites**
-1. Install [OpenSMILE](https://github.com/audeering/opensmile/releases/tag/v3.0.0)
+1. <ins>Install [OpenSMILE](https://github.com/audeering/opensmile/releases/tag/v3.0.0)</ins>
 
 Make sure to install in `/home/<username>/openSMILE`
 
-2. Check SMILExtract Binary
+2. <ins>Check SMILExtract Binary</ins>
 ```bash
 ls -l /opensmile/bin/SMILExtract
 ```
-3. Download [REVDESS dataset](https://zenodo.org/records/1188976)
-
-Make sure to extract in ``<project-folder>/training/REVDESS/``
 
 **Train classifier**
 
-4. Create index for labels from RAVDESS dataset
+3. <ins>Create index for labels from RAVDESS dataset</ins> <br>
+(Will be merged into unified labeling system soon).
 ```bash
 python scikit_routes/scripts/auto_labeling.py
 ```
 
-6. Extract features from RAVDESS dataset
+4. <ins>Extract features from RAVDESS dataset</ins>
 ```bash
 python scikit_routes/scripts/create_opensmile_features.py
 ```
-7. Combine features from openSMILE
+5. <ins>Combine features from openSMILE</ins>
 ```bash
 python scikit_routes/scripts/combine_features.py
 ```
-8. Train Random Forest
+6. <ins>Train Random Forest<ins>
 ```bash
 python scikit_routes/scripts/train_random_forest.py
 ```
