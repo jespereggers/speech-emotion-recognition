@@ -93,3 +93,23 @@ python -m torch_routes.train_w2v
 ```bash
 python exec_torch_route.py <input .wav-path>
 ```
+
+## Fast CNN over Precomputed Wav2Vec (Route C-fast)
+
+Keeps CNN head, precomputes wav2vec2 embeddings, trains a 1D temporal CNN with statistics pooling. 
+Faster on CPU and more accurate.
+
+1. Precompute embeddings (CPU)
+```bash
+python -m torch_routes.precompute_w2v --labels_csv internal_data/labels.csv --cache_dir internal_data/w2v_cache --target_frames 200 --workers 4
+```
+
+2. Train fast CNN head (CPU)
+```bash
+python -m torch_routes.train_w2v_fast --labels_csv internal_data/labels.csv --cache_dir internal_data/w2v_cache --model_out torch_routes/models/w2v_cnn_fast.pth --epochs 25 --batch_size 32
+```
+
+3. Predict with fast CNN
+```bash
+python exec_torch_route_fast.py <input .wav-path>
+```
