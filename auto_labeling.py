@@ -37,6 +37,9 @@ project_path = os.path.abspath(__file__).split("/auto_labeling.py")[0]
 
 
 def get_from_ravdess():
+    if not os.path.isdir(project_path + "/training/RAVDESS"):
+        return []
+
     matching_files = []
 
     for root, dirs, files in os.walk(project_path + "/training/RAVDESS"):
@@ -52,13 +55,16 @@ def get_from_ravdess():
 
 
 def get_from_crema_d():
+    if not os.path.isdir(project_path + "/training/CREMA-D/AudioWAV"):
+        return []
+
     matching_files = []
 
-    for root, dirs, files in os.walk(project_path + "/training/TESS"):
+    for root, dirs, files in os.walk(project_path + "/training/CREMA-D/AudioWAV"):
         for file in files:
             if ".wav" in file and not "Identifier" in file:
                 file_name = os.path.splitext(file)[0]
-                file_label = TESS_LABELS[file_name.split("_")[2]]
+                file_label = CREMA_D_LABELS[file_name.split("_")[2]]
                 if file_label in LABEL_WHITELIST:
                     file_path = os.path.join(root, file).replace(project_path, "")
                     matching_files.append((file_path, file_label))
@@ -67,13 +73,16 @@ def get_from_crema_d():
 
 
 def get_from_tess():
+    if not os.path.isdir(project_path + "/training/TESS"):
+        return []
+
     matching_files = []
 
-    for root, dirs, files in os.walk(project_path + "/training/CREMA-D/AudioWAV"):
+    for root, dirs, files in os.walk(project_path + "/training/TESS"):
         for file in files:
             if ".wav" in file and not "Identifier" in file:
                 file_name = os.path.splitext(file)[0]
-                file_label = CREMA_D_LABELS[file_name.split("_")[2]]
+                file_label = TESS_LABELS[file_name.split("_")[2]]
                 if file_label in LABEL_WHITELIST:
                     file_path = os.path.join(root, file).replace(project_path, "")
                     matching_files.append((file_path, file_label))
