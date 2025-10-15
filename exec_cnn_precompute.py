@@ -22,16 +22,16 @@ def ensure_labels(labels_csv: str) -> None:
         raise RuntimeError("labels.csv is missing or empty after auto labeling.")
 
 
-def run_precompute(labels_csv: str, cache_dir: str, target_frames: int, workers: int) -> None:
+def run_precompute(labels_csv: str, cache_dir: str, target_frames: int, workers: int, w2v_last_n: int) -> None:
     from torch_routes import precompute_w2v as pc
-    print(f"Precomputing wav2vec2 embeddings -> {cache_dir} (workers={workers}, frames={target_frames})")
+    print(f"Precomputing wav2vec2 embeddings -> {cache_dir} (workers={workers}, frames={target_frames}, last_n={w2v_last_n})")
     t0 = time.time()
     try:
-        pc.main(labels_csv=labels_csv, cache_dir=cache_dir, target_frames=target_frames, workers=workers)
+        pc.main(labels_csv=labels_csv, cache_dir=cache_dir, target_frames=target_frames, workers=workers, w2v_last_n=w2v_last_n)
     except Exception as e:
         # Fallback to single-process if multiprocessing has issues on the host
         print(f"Precompute with workers={workers} failed: {e}. Falling back to workers=0.")
-        pc.main(labels_csv=labels_csv, cache_dir=cache_dir, target_frames=target_frames, workers=0)
+        pc.main(labels_csv=labels_csv, cache_dir=cache_dir, target_frames=target_frames, workers=0, w2v_last_n=w2v_last_n)
     dt = time.time() - t0
     print(f"Precompute done in {dt/60:.1f} min")
 
@@ -61,8 +61,9 @@ def parse_args():
     parser.add_argument("--epochs", type=int, default=25)
     parser.add_argument("--batch_size", type=int, default=32)
     parser.add_argument("--lr", type=float, default=1e-3)
-    parser.add_argument("--target_frames", type=int, default=200)
+    parser.add_argument("--target_frames", type=int, default=320)
     parser.add_argument("--precompute_workers", type=int, default=min(2, os.cpu_count() or 2))
+    parser.add_argument("--w2v_last_n", type=int, default=4)
     parser.add_argument("--train_workers", type=int, default=min(4, os.cpu_count() or 2))
     return parser.parse_args()
 
@@ -77,7 +78,7 @@ def main():
 
     print("Route C-fast: start")
     ensure_labels(args.labels_csv)
-    run_precompute(args.labels_csv, args.cache_dir, target_frames=args.target_frames, workers=args.precompute_workers)
+    run_precompute(args.labels_csv, args.cache_dir, target_frames=args.target_frames, workers=args.precompute_workers, w2v_last_n=args.w2v_last_n)
     run_train_fast(args.labels_csv, args.cache_dir, args.model_out, epochs=args.epochs, batch_size=args.batch_size, lr=args.lr, target_frames=args.target_frames, num_workers=args.train_workers)
 
     print("All done.")
@@ -87,4 +88,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-

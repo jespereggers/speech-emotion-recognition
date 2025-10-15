@@ -27,7 +27,7 @@ model = W2VTemporalCNN(in_channels=768, hidden=256, n_classes=n_classes)
 model.load_state_dict(checkpoint["model_state_dict"])
 model.eval()
 
-encoder = Wav2VecEncoder(device="cpu")
+encoder = Wav2VecEncoder(device="cpu", last_n=4)
 
 # Extract embedding for this one file
 import torchaudio
@@ -38,8 +38,8 @@ if sr != encoder.sample_rate:
     wav = torchaudio.functional.resample(wav, sr, encoder.sample_rate)
 emb = encoder.extract(wav.squeeze(0))
 
-# match training target_frames=200
-target_frames = 200
+# match training target_frames
+target_frames = 320
 if emb.shape[1] < target_frames:
     pad = torch.zeros((emb.shape[0], target_frames - emb.shape[1]))
     emb = torch.cat([emb, pad], dim=1)
@@ -59,4 +59,3 @@ print(f"Predicted label: {pred_label}")
 print("Probabilities:")
 for label, prob in zip(le.classes_, probs):
     print(f"  {label}: {prob:.4f}")
-

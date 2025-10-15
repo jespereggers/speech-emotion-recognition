@@ -25,10 +25,10 @@ def set_seed(seed=42):
 class StatsPool1D(nn.Module):
     """Compute mean and standard deviation over time axis for [B, C, T]."""
 
-    def forward(self, x):  # x: [B, C, T]
+    def forward(self, x):
         mean = x.mean(dim=2)
         std = x.std(dim=2)
-        return torch.cat([mean, std], dim=1)  # [B, 2C]
+        return torch.cat([mean, std], dim=1)
 
 
 class W2VTemporalCNN(nn.Module):
@@ -47,11 +47,11 @@ class W2VTemporalCNN(nn.Module):
         self.pool = StatsPool1D()
         self.fc = nn.Linear(2 * hidden, n_classes)
 
-    def forward(self, x):  # x: [B, C(=768), T]
+    def forward(self, x):
         x = F.relu(self.bn1(self.conv1(x)))
         x = F.relu(self.bn2(self.conv2(x)))
         x = self.dropout(x)
-        x = self.pool(x)  # [B, 2*hidden]
+        x = self.pool(x)
         x = self.fc(x)
         return x
 
@@ -59,7 +59,7 @@ class W2VTemporalCNN(nn.Module):
 def collate_fn(batch):
     xs = [b[0] for b in batch]
     ys = [b[1] for b in batch]
-    X = torch.stack(xs, dim=0)  # [B, C, T]
+    X = torch.stack(xs, dim=0)
     y = torch.tensor(ys, dtype=torch.long)
     return X, y
 
@@ -70,7 +70,7 @@ def main(labels_csv: str,
          epochs: int = 25,
          batch_size: int = 32,
          lr: float = 1e-3,
-         target_frames: int = 200,
+         target_frames: int = 320,
          num_workers: int = 4):
     set_seed(42)
     os.makedirs(os.path.dirname(model_out), exist_ok=True)
@@ -177,7 +177,7 @@ if __name__ == "__main__":
     parser.add_argument("--epochs", type=int, default=25)
     parser.add_argument("--batch_size", type=int, default=32)
     parser.add_argument("--lr", type=float, default=1e-3)
-    parser.add_argument("--target_frames", type=int, default=200)
+    parser.add_argument("--target_frames", type=int, default=320)
     parser.add_argument("--num_workers", type=int, default=min(4, os.cpu_count() or 2))
     args = parser.parse_args()
 

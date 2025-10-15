@@ -101,15 +101,35 @@ Faster on CPU and more accurate.
 
 1. Precompute embeddings (CPU)
 ```bash
-python -m torch_routes.precompute_w2v --labels_csv internal_data/labels.csv --cache_dir internal_data/w2v_cache --target_frames 200 --workers 4
+python -m torch_routes.precompute_w2v --labels_csv internal_data/labels.csv --cache_dir internal_data/w2v_cache --target_frames 320 --workers 4 --w2v_last_n 4
 ```
 
 2. Train fast CNN head (CPU)
 ```bash
-python -m torch_routes.train_w2v_fast --labels_csv internal_data/labels.csv --cache_dir internal_data/w2v_cache --model_out torch_routes/models/w2v_cnn_fast.pth --epochs 25 --batch_size 32
+python3 -m torch_routes.train_w2v_fast --labels_csv internal_data/labels.csv --cache_dir internal_data/w2v_cache --model_out torch_routes/models/w2v_cnn_fast.pth --epochs 25 --batch_size 32 --target_frames 320
 ```
 
 3. Predict with fast CNN
 ```bash
 python exec_torch_route_fast.py <input .wav-path>
 ```
+
+## Fast CNN w/ TCN + ASP (Route C3)
+
+Improved CNN head on precomputed wav2vec2 embeddings using dilated Temporal CNN blocks and Attentive Stats Pooling (ASP). Runs on CPU and reuses the same cache as C-fast.
+
+- One-command automation:
+```bash
+python exec_term_c3.py
+```
+
+- What it does:
+  - Ensures `internal_data/labels.csv` (runs `auto_labeling.py` if missing).
+  - Precomputes embeddings with last-4 layer averaging and `target_frames=320`.
+  - Trains a dilated 1D-CNN + ASP head with class-weighted loss, label smoothing, cosine LR, and early stopping.
+
+- Predict with C3
+```bash
+python exec_torch_route_c3.py <input .wav-path>
+```
+Requires a trained checkpoint at `torch_routes/models/w2v_cnn_tcnasp.pth` (created by `exec_term_c3.py`).

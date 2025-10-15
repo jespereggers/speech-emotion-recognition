@@ -25,13 +25,13 @@ def _load_audio(path: str, target_sr: int):
 
 
 def _process_one(args):
-    filepath, cache_dir, target_frames = args
+    filepath, cache_dir, target_frames, last_n = args
     try:
         try:
             encoder = _ENCODER_SINGLETON
         except NameError:
             # Per-process lazy init
-            encoder = Wav2VecEncoder(device="cpu")
+            encoder = Wav2VecEncoder(device="cpu", last_n=last_n)
             globals()['_ENCODER_SINGLETON'] = encoder
 
         os.makedirs(cache_dir, exist_ok=True)
@@ -64,7 +64,7 @@ def _resolve_path(p: str) -> str:
     return os.path.join(project_path, p)
 
 
-def main(labels_csv: str, cache_dir: str, target_frames: int = 200, workers: int = 4):
+def main(labels_csv: str, cache_dir: str, target_frames: int = 320, workers: int = 4, w2v_last_n: int = 4):
     try:
         torch.set_num_threads(min(4, os.cpu_count() or 2))
     except Exception:
@@ -77,7 +77,7 @@ def main(labels_csv: str, cache_dir: str, target_frames: int = 200, workers: int
     files = [ _resolve_path(p) for p in df['filepath'].tolist() ]
     os.makedirs(cache_dir, exist_ok=True)
 
-    tasks = [(f, cache_dir, target_frames) for f in files]
+    tasks = [(f, cache_dir, target_frames, int(w2v_last_n)) for f in files]
     total = len(tasks)
 
     if workers and workers > 0:
@@ -108,7 +108,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--labels_csv", default=os.path.join(_resolve_project_root(), "internal_data/labels.csv"))
     parser.add_argument("--cache_dir", default=os.path.join(_resolve_project_root(), "internal_data/w2v_cache"))
-    parser.add_argument("--target_frames", type=int, default=200)
+    parser.add_argument("--target_frames", type=int, default=320)
     parser.add_argument("--workers", type=int, default=min(4, os.cpu_count() or 2))
+    parser.add_argument("--w2v_last_n", type=int, default=4)
     args = parser.parse_args()
-    main(args.labels_csv, args.cache_dir, target_frames=args.target_frames, workers=args.workers)
+    main(args.labels_csv, args.cache_dir, target_frames=args.target_frames, workers=args.workers, w2v_last_n=args.w2v_last_n)
