@@ -1,7 +1,6 @@
 import os
 import csv
 import re
-from pathlib import Path
 
 LABEL_WHITELIST = ["neutral", "happy", "sad", "angry"]
 
@@ -49,7 +48,7 @@ IEMOCAP_LABELS = {
 }
 
 
-project_path = os.path.abspath(__file__).split("/auto_labeling.py")[0]
+project_path = os.path.abspath(__file__).split("/" + os.path.basename(__file__))[0]
 
 
 def get_from_ravdess():
@@ -232,4 +231,4 @@ if __name__ == "__main__":
         writer.writerow(["filepath", "label"])
         writer.writerows(files)
 
-    print(f"Saved {len(files)} entries to {out_csv}")
+    print(f"Success: built new manifest with {len(files)} entries")
