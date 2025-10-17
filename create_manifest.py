@@ -64,7 +64,8 @@ def get_from_ravdess():
                 file_label = RAVDESS_LABELS[file_name.split("-")[2]]
                 if file_label in LABEL_WHITELIST:
                     file_path = os.path.join(root, file).replace(project_path, "")
-                    matching_files.append((file_path, file_label))
+                    normalized_id = "RAVDESS_" + file
+                    matching_files.append((file_path, file_label, normalized_id))
 
     return matching_files
 
@@ -82,7 +83,8 @@ def get_from_crema_d():
                 file_label = CREMA_D_LABELS[file_name.split("_")[2]]
                 if file_label in LABEL_WHITELIST:
                     file_path = os.path.join(root, file).replace(project_path, "")
-                    matching_files.append((file_path, file_label))
+                    normalized_id = "CREMA_" + file
+                    matching_files.append((file_path, file_label, normalized_id))
 
     return matching_files
 
@@ -100,7 +102,8 @@ def get_from_tess():
                 file_label = TESS_LABELS[file_name.split("_")[2]]
                 if file_label in LABEL_WHITELIST:
                     file_path = os.path.join(root, file).replace(project_path, "")
-                    matching_files.append((file_path, file_label))
+                    normalized_id = "TESS_" + file
+                    matching_files.append((file_path, file_label, normalized_id))
 
     return matching_files
 
@@ -223,12 +226,12 @@ if __name__ == "__main__":
         files.append(element)
 
     # Write to CSV
-    out_csv = os.path.join(project_path, "internal_data", "labels.csv")
+    out_csv = os.path.join(project_path, "internal_data", "manifest.csv")
     os.makedirs(os.path.dirname(out_csv), exist_ok=True)
 
     with open(out_csv, mode="w", newline="") as f:
         writer = csv.writer(f)
-        writer.writerow(["filepath", "label"])
+        writer.writerow(["filepath", "label", "id"])
         writer.writerows(files)
 
-    print(f"Success: built new manifest with {len(files)} entries")
+    print(f"Success: created manifest with {len(files)} entries.")
