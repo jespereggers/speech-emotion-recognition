@@ -13,3 +13,8 @@ librosa
 matplotlib 
 seaborn 
 joblib
+openai>=1.13
+python-dotenv>=1.0
+soundfile>=0.12
+imageio[ffmpeg]>=2.34
+torchaudio>=2.3
