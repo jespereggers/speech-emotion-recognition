@@ -6,7 +6,7 @@ import sys
 
 from scikit_routes.scripts.create_opensmile_features import wav_to_arff
 
-project_path = os.path.abspath(__file__).split("/exec_randomforest_route.py")[0]
+project_path = os.path.abspath(__file__).split("/predict_route_b.py")[0]
 
 
 def prepare_input(feature_df, model_meta):
