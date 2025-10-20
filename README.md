@@ -12,6 +12,11 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
+- <ins>Setup configuration</ins>
+
+Create `.env` in project-root, add your `OPENAI_API_KEY` for comparison-benchmarking.<br>
+Enter `labels` in `config.py` to whitelist emotions to classify for. Each supported datasets mapping into unified emotion-labels can be seen and adjusted in `create_manifest.py`.
+
 - <ins>Import training data</ins> <br>
 
 Load into `/training/`.
@@ -53,6 +58,9 @@ python3 normalize_data.py
 python3 opensmile/create_features.py
 python3 opensmile/combine_features.py
 ```
+`create_features.py` stores a metadata for every manifest-entry into in `/internal_data/opensmile/features/<file-id>.arff`. For processing data, OpenSMILE runs its `emobase.conf`. <br>
+
+`combine_features` processes all feature-files and merges them into `internal_data/opensmile/features.csv`.
 
 
 ## Route RF (Supervised Learning w/ Random Forests)
@@ -100,6 +108,6 @@ python3 predict_serm_w2v_sp.py <input .wav-path>
 
 - <ins>Conduct speech-emotion-recognition</ins>
 ```bash
-python3 benchmarking/predict_openai.py <input .wav-path>
+python3 predict_openai.py <input .wav-path>
 ```
 Prompts GPT-4o Audio with local speech file, req. `OPENAI KEY`.
