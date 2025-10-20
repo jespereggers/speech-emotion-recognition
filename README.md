@@ -15,7 +15,7 @@ pip install -r requirements.txt
 - <ins>Setup configuration</ins>
 
 Create `.env` in project-root, add your `OPENAI_API_KEY` for comparison-benchmarking.<br>
-Enter `labels` in `config.py` to whitelist emotions to classify for. Each supported datasets mapping into unified emotion-labels can be seen and adjusted in `create_manifest.py`.
+Adjust `config.py` for custom `labels` to whitelist emotions to classify for. Each supported datasets mapping into unified emotion-labels can be seen and adjusted in `create_manifest.py`. Also adjustable `OPENSMILE_BIN_PATH` and `OPENSMILE_CONF_PATH`.
 
 - <ins>Import training data</ins> <br>
 

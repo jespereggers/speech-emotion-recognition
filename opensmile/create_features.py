@@ -2,6 +2,10 @@ import os
 import subprocess
 import getpass
 
+import sys
+sys.path.append(".")
+from config import OPENSMILE_BIN_PATH, OPENSMILE_CONF_PATH
+
 project_path = os.path.abspath(__file__).split("/opensmile")[0]
 
 
@@ -14,9 +18,9 @@ def wav_to_arff(wav_path, output_dir=None, smile_bin=None, config_file=None):
     if output_dir is None:
         output_dir = project_path + "/internal_data/opensmile/features"
     if smile_bin is None:
-        smile_bin = f"/home/{getpass.getuser()}/opensmile/build/progsrc/smilextract/SMILExtract"
+        smile_bin = OPENSMILE_BIN_PATH
     if config_file is None:
-        config_file = f"/home/{getpass.getuser()}/opensmile/config/emobase/emobase.conf"
+        config_file = OPENSMILE_CONF_PATH
 
     os.makedirs(output_dir, exist_ok=True)
     base = os.path.splitext(os.path.basename(wav_path))[0]
