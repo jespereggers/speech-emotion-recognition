@@ -2,7 +2,7 @@ import os
 import csv
 import re
 
-LABEL_WHITELIST = ["neutral", "happy", "sad", "angry"]
+from config import LABELS
 
 RAVDESS_LABELS = {
     "01": "neutral",
@@ -62,7 +62,7 @@ def get_from_ravdess():
             if file.startswith("03-01") and "Identifier" not in file:
                 file_name = os.path.splitext(file)[0]
                 file_label = RAVDESS_LABELS[file_name.split("-")[2]]
-                if file_label in LABEL_WHITELIST:
+                if file_label in LABELS:
                     file_path = os.path.join(root, file).replace(project_path, "")
                     normalized_id = "RAVDESS_" + file
                     matching_files.append((file_path, file_label, normalized_id))
@@ -81,7 +81,7 @@ def get_from_crema_d():
             if file.endswith(".wav") and "Identifier" not in file:
                 file_name = os.path.splitext(file)[0]
                 file_label = CREMA_D_LABELS[file_name.split("_")[2]]
-                if file_label in LABEL_WHITELIST:
+                if file_label in LABELS:
                     file_path = os.path.join(root, file).replace(project_path, "")
                     normalized_id = "CREMA_" + file
                     matching_files.append((file_path, file_label, normalized_id))
@@ -100,7 +100,7 @@ def get_from_tess():
             if file.endswith(".wav") and "Identifier" not in file:
                 file_name = os.path.splitext(file)[0]
                 file_label = TESS_LABELS[file_name.split("_")[2]]
-                if file_label in LABEL_WHITELIST:
+                if file_label in LABELS:
                     file_path = os.path.join(root, file).replace(project_path, "")
                     normalized_id = "TESS_" + file
                     matching_files.append((file_path, file_label, normalized_id))
@@ -133,7 +133,7 @@ def get_from_iemocap():
                             emotion = get_iemocap_emotion_from_wav(sentence_path)
                             if emotion in IEMOCAP_LABELS:
                                 file_label = IEMOCAP_LABELS[emotion]
-                                if file_label in LABEL_WHITELIST:
+                                if file_label in LABELS:
                                     file_path = sentence_path.replace(project_path, "")
                                     matching_files.append((file_path, file_label))
                                     

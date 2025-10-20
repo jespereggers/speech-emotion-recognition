@@ -27,7 +27,7 @@ def main():
         "python3", "-m", "torch_routes.train_w2v_sp",
         "--labels_csv", "internal_data/manifest.csv",
         "--cache_dir", "internal_data/w2v_cache",
-        "--model_out", "torch_routes/models/serm_w2v_sp.pth",
+        "--model_out", "models/serm_w2v_sp.pth",
         "--epochs", "25",
         "--batch_size", "32",
     ])

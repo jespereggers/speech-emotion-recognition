@@ -33,3 +33,4 @@ wav2vec2_checkpoints/
 # ...
 pretrained_models/emotion_recog
 MANIFEST.TXT
+.env
