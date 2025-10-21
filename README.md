@@ -67,20 +67,6 @@ python3 opensmile/combine_features.py
 
 `combine_features` processes all feature-files and merges them into `internal_data/opensmile/features.csv`.
 
-
-## Route RF (Supervised Learning w/ Random Forests)
-
-- <ins>Train RF-Model</ins>
-```bash
-python3 train_rf_model.py
-```
-`train_rf_model.py` calls `scikit_routes/train_default.py`. <br>
-
-- <ins>Conduct speech-emotion-recognition</ins>
-```bash
-python3 predict_rf_model.py <input .wav-path>
-```
-
 ## SERM-W2V-AAP (CNN + W2V Encoding + Adaptive Average Pooling)
 
 - <ins>Train SERM-W2V-AAP</ins>
@@ -107,6 +93,19 @@ python3 train_serm_w2v_sp.py
 - <ins>Conduct speech-emotion-recognition</ins>
 ```bash
 python3 predict_serm_w2v_sp.py <input .wav-path>
+```
+
+## Route RF (Supervised Learning w/ Random Forests)
+
+- <ins>Train RF-Model</ins>
+```bash
+python3 train_rf_model.py
+```
+`train_rf_model.py` calls `scikit_routes/train_default.py`. <br>
+
+- <ins>Conduct speech-emotion-recognition</ins>
+```bash
+python3 predict_rf_model.py <input .wav-path>
 ```
 
 ## OPENAI GPT-4o Audio (External ref.)
