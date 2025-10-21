@@ -6,7 +6,7 @@ import sys
 sys.path.append(".")
 from config import OPENSMILE_BIN_PATH, OPENSMILE_CONF_PATH
 
-project_path = os.path.abspath(__file__).split("/opensmile")[0]
+project_path = __file__.rsplit("/",2)[0]
 
 
 def wav_to_arff(wav_path, output_dir=None, smile_bin=None, config_file=None):

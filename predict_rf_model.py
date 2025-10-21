@@ -6,7 +6,7 @@ import os
 from config import LABELS
 from opensmile.create_features import wav_to_arff
 
-project_path = os.path.abspath(__file__).split("/predict_rf_model.py")[0]
+project_path = __file__.rsplit("/",1)[0]
 
 
 def prepare_input(feature_df, model_meta):

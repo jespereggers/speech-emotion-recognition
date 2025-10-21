@@ -35,3 +35,5 @@ pretrained_models/emotion_recog
 MANIFEST.TXT
 .env
 config.py
+training/
+**/config.py
