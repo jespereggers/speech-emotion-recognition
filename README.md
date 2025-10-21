@@ -8,6 +8,8 @@ This project offers multiple pipelines for speech-emotion-recognition.
 - <ins>Install all dependencies in virtual environment.</ins>
 ```bash
 python3 -m venv venv
+```
+```bash
 source venv/bin/activate
 pip install -r requirements.txt
 ```
@@ -48,10 +50,13 @@ ls -l /opensmile/bin/SMILExtract
 ```bash
 python3 create_manifest.py
 python3 normalize_data.py
+python3 split_bench_data.py
 ```
 `create_manifest.py` maps paths to training data in `training/` to their according emotion label in `create_manifest.py` maps paths to training data in `training/` to their according emotion label in `internal_data/manifest.csv`. <br>
 
-`normalize_data` creates a 16kHz, mono and normmalized volume pendant to all entries in the manifest. They're stored in `internal_data/normalized/`.
+`normalize_data` creates a 16kHz, mono and normmalized volume pendant to all entries in the manifest. They're stored in `internal_data/normalized/`. <br>
+
+`split_bench_data` removes 10% of previous training data entries from `internal_data/manifest.csv` and creates a new `internal_data/manifest_bench` for samples dedicated for benchmarking only.
 
 - <ins>Create OpenSMILE Features (req. for Route RF)</ins>
 ```bash
@@ -97,7 +102,7 @@ Keeps CNN head, precomputes wav2vec2 embeddings, trains a 1D temporal CNN with s
 ```bash
 python3 train_serm_w2v_sp.py
 ```
-`train_serm_w2v_sp` also calls `torch_routes/precompute_w2v.py` for precomputing training data. Then calls `torch_routes/train_w2v_sp.py` to perform training, which runs SP.<br>
+`train_serm_w2v_sp` also calls `torch_routes/precompute_w2v.py` for precomputing training data. Then calls `torch_routes/train_w2v_sp.py` to perform training, which runs SP. <br>
 
 - <ins>Conduct speech-emotion-recognition</ins>
 ```bash
@@ -111,3 +116,12 @@ python3 predict_serm_w2v_sp.py <input .wav-path>
 python3 predict_openai.py <input .wav-path>
 ```
 Prompts GPT-4o Audio with local speech file, req. `OPENAI KEY`.
+
+# Benchmarking
+- <ins>Run bench dataset through all models above</ins>
+```bash
+python3 benchmarking/main.py
+```
+
+- `benchmarking/main.py` calls run-functions from `predict_serm_w2v_aap.py`, `predict_serm_w2v_sp`, `predict_rf_model.py` and `predict_openai` and stores all predictions from all models for all bench samples into `internal_data/results_cache.json`. <br>
+- OpenAI-Calls are capped by `MAX_OPENAI_CALLS`. Only a random subset of size around this count is being processed to minimize cost.
