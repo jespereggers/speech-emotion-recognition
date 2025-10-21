@@ -19,7 +19,9 @@ def prepare_input(feature_df, model_meta):
     return X
 
 
-def main(wav_path, model_path):
+def run(wav_path):
+    model_path = project_path + "/models/rf_model.joblib"
+
     arff_file = wav_to_arff(wav_path)
     try:
         import io
@@ -49,7 +51,7 @@ def main(wav_path, model_path):
             if lbl in prob_dict:
                 prob_dict[lbl] = float(p)
 
-        print(prob_dict)
+        return prob_dict
 
     finally:
         if os.path.exists(arff_file):
@@ -63,6 +65,6 @@ if __name__ == "__main__":
     import argparse
     p = argparse.ArgumentParser()
     p.add_argument("wav_path", help="Path to .wav audio file")
-    p.add_argument("--model", default=project_path + "/models/rf_model.joblib")
     args = p.parse_args()
-    main("/" + args.wav_path, args.model)
+    prediction = run("/" + args.wav_path)
+    print(prediction)

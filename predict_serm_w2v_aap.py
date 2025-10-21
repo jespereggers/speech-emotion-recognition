@@ -1,4 +1,3 @@
-# predict_serm_w2v_aap.py
 import os
 import sys
 import torch
@@ -11,7 +10,8 @@ from config import LABELS
 from torch_routes.wav2vec_encoder import Wav2VecEncoder
 from torch_routes.models_w2v import W2VTemporalCNNAvgMasked
 
-project_path = os.path.abspath(__file__).split("/predict_serm_w2v_aap.py")[0]
+project_path = __file__.rsplit("/",1)[0]
+
 
 def _load_audio(path: str, target_sr: int) -> torch.Tensor:
     wav, sr = torchaudio.load(path)
@@ -25,10 +25,10 @@ def _load_audio(path: str, target_sr: int) -> torch.Tensor:
         wav = torch.clamp(wav, -1.0, 1.0)
     return wav
 
-def predict_one(wav_path: str,
-                model_path: str = "models/serm_w2v_aap.pth",
-                last_n: int = 4,
-                device: str = "auto") -> dict:
+def run(wav_path: str, last_n: int = 4, device: str = "auto") -> dict:
+    model_path = project_path + "/models/serm_w2v_aap.pth"
+    wav_path = project_path + wav_path
+
     # device resolve
     if device == "auto":
         if torch.cuda.is_available():
@@ -92,8 +92,7 @@ def main():
         print(f"File not found: {wav_path}")
         sys.exit(1)
 
-    model_path = project_path + "/models/serm_w2v_aap.pth"
-    result = predict_one(wav_path, model_path=model_path, last_n=4, device="auto")
+    result = run(wav_path)
     print(result)
 
 if __name__ == "__main__":

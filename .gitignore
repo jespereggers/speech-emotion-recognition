@@ -37,3 +37,4 @@ MANIFEST.TXT
 config.py
 training/
 **/config.py
+internal_data/results_cache.json
