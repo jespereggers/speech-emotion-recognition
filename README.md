@@ -56,7 +56,7 @@ python3 split_bench_data.py
 
 `normalize_data` creates a 16kHz, mono and normmalized volume pendant to all entries in the manifest. They're stored in `internal_data/normalized/`. <br>
 
-`split_bench_data` removes 10% of previous training data entries from `internal_data/manifest.csv` and creates a new `internal_data/manifest_bench` for samples dedicated for benchmarking only.
+`split_bench_data` removes 10% of previous training data entries from `internal_data/manifest.csv` and creates a new `internal_data/manifest_bench.csv` for samples dedicated for benchmarking only.
 
 - <ins>Create OpenSMILE Features (req. for Route RF)</ins>
 ```bash
@@ -65,7 +65,7 @@ python3 opensmile/combine_features.py
 ```
 `create_features.py` stores a metadata for every manifest-entry into in `/internal_data/opensmile/features/<file-id>.arff`. For processing data, OpenSMILE runs its `emobase.conf`. <br>
 
-`combine_features` processes all feature-files and merges them into `internal_data/opensmile/features.csv`.
+`combine_features.py` processes all feature-files and merges them into `internal_data/opensmile/features.csv`.
 
 ## SERM-W2V-AAP (CNN + W2V Encoding + Adaptive Average Pooling)
 
