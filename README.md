@@ -152,4 +152,4 @@ python3 benchmarking/create_metadata.py
 ```bash
 python3 benchmarking/create_snapshot.py <snap-id>
 ```
-- Stores all files in `internal_data/` into \<snap-id> folder in `snapshots/`. <br>
+- Stores all files from `internal_data/` into \<snap-id> folder in `snapshots/`. <br>
