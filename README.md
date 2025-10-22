@@ -140,11 +140,11 @@ Prompts GPT-4o Audio with local speech file, req. `OPENAI KEY`.
 # Benchmarking
 - <ins>Run benchmark samples on all models, meassure accuracies</ins>
 ```bash
-python3 benchmarking/main.py
+python3 benchmarking/run.py
 python3 benchmarking/create_metadata.py
 ```
 
-- `benchmarking/main.py` calls run-functions from `predict_serm_w2v_aap.py`, `predict_serm_w2v_sp`, `predict_rf_model.py` and `predict_openai` and stores all predictions from all models for all bench samples into `internal_data/results_cache.json`. Runs all samples contained in `internal_data/manifest_bench.csv`. <br>
+- `benchmarking/run.py` collects predictions from `predict_serm_w2v_aap.py`, `predict_serm_w2v_sp`, `predict_rf_model.py` and `predict_openai` and stores all predictions from all models for all bench samples into `internal_data/results_cache.json`. Runs all samples contained in `internal_data/manifest_bench.csv`. <br>
 - OpenAI-Calls are capped by `MAX_OPENAI_CALLS`. Only a random subset of size around this count is being processed to minimize cost. <br>
 - `create_metadata.py` extracts success rate of each model for each emotion from `internal_data/results_cache.json` and stores them into `internal_data/models_accuracy.json`. <br>
 
