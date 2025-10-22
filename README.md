@@ -48,6 +48,7 @@ ls -l /opensmile/bin/SMILExtract
 #### Whole Pipeline Automation Template
 
 ```bash
+(
 python3 benchmarking/create_snapshot.py $RANDOM && \
 python3 cleanup.py && \
 python3 create_manifest.py && \
@@ -61,6 +62,8 @@ python3 train_rf_model.py && \
 python3 benchmarking/run.py && \
 python3 benchmarking/create_metadata.py && \
 python3 benchmarking/create_snapshot.py $RANDOM
+) 2>&1 | tee run.log
+
 ```
 - `cleanup.py` stores files in `internal_data/` as a snapshot into `snapshots/` and clears caches, manifests, preprocessed data and more. <br>
 All other files explained below.
@@ -153,3 +156,16 @@ python3 benchmarking/create_metadata.py
 python3 benchmarking/create_snapshot.py <snap-id>
 ```
 - Stores all files from `internal_data/` into \<snap-id> folder in `snapshots/`. <br>
+
+# Ressources
+- <ins>Tmux usage</ins>
+
+Reccomended to run all operations in a dedicated tmux session. <br>
+
+```bash
+tmux new -s <id> # start session
+tmux attach -t <id> # open running session
+tmux ls # shows active sessions
+tmux kill-server # remove all session
+```
+Ctrl-b → release → d to leave session.
