@@ -2,6 +2,7 @@
 
 This project offers multiple pipelines for speech-emotion-recognition.
 ![Covered Pipelines for Speech-Emotion-Recognition](graphics/ser-pipelines.png)
+
 # Training Routes and Prediction
 
 ### Prerequisites
@@ -43,6 +44,26 @@ Make sure to install in `/home/<username>/openSMILE`
 ```bash
 ls -l /opensmile/bin/SMILExtract
 ```
+
+#### Whole Pipeline Automation Template
+
+```bash
+python3 benchmarking/create_snapshot.py $RANDOM && \
+python3 cleanup.py && \
+python3 create_manifest.py && \
+python3 normalize_data.py && \
+python3 split_bench_data.py && \
+python3 opensmile/create_features.py && \
+python3 opensmile/combine_features.py && \
+python3 train_serm_w2v_aap.py && \
+python3 train_serm_w2v_sp.py && \
+python3 train_rf_model.py && \
+python3 benchmarking/run.py && \
+python3 benchmarking/create_metadata.py && \
+python3 benchmarking/create_snapshot.py $RANDOM
+```
+- `cleanup.py` stores files in `internal_data/` as a snapshot into `snapshots/` and clears caches, manifests, preprocessed data and more. <br>
+All other files explained below.
 
 ### Data Preprocessing
 
@@ -117,10 +138,18 @@ python3 predict_openai.py <input .wav-path>
 Prompts GPT-4o Audio with local speech file, req. `OPENAI KEY`.
 
 # Benchmarking
-- <ins>Run bench dataset through all models above</ins>
+- <ins>Run benchmark samples on all models, meassure accuracies</ins>
 ```bash
 python3 benchmarking/main.py
+python3 benchmarking/create_metadata.py
 ```
 
-- `benchmarking/main.py` calls run-functions from `predict_serm_w2v_aap.py`, `predict_serm_w2v_sp`, `predict_rf_model.py` and `predict_openai` and stores all predictions from all models for all bench samples into `internal_data/results_cache.json`. <br>
-- OpenAI-Calls are capped by `MAX_OPENAI_CALLS`. Only a random subset of size around this count is being processed to minimize cost.
+- `benchmarking/main.py` calls run-functions from `predict_serm_w2v_aap.py`, `predict_serm_w2v_sp`, `predict_rf_model.py` and `predict_openai` and stores all predictions from all models for all bench samples into `internal_data/results_cache.json`. Runs all samples contained in `internal_data/manifest_bench.csv`. <br>
+- OpenAI-Calls are capped by `MAX_OPENAI_CALLS`. Only a random subset of size around this count is being processed to minimize cost. <br>
+- `create_metadata.py` extracts success rate of each model for each emotion from `internal_data/results_cache.json` and stores them into `internal_data/models_accuracy.json`. <br>
+
+- <ins>Create Snapshot</ins>
+```bash
+python3 benchmarking/create_snapshot.py <snap-id>
+```
+- Stores all files in `internal_data/` into \<snap-id> folder in `snapshots/`. <br>
