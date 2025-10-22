@@ -38,3 +38,5 @@ config.py
 training/
 **/config.py
 internal_data/results_cache.json
+internal_data/models_accuracy.json
+snapshots/*
