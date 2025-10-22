@@ -25,9 +25,10 @@ def split_up_manifest():
         writer_tmp = csv.DictWriter(tmp, fieldnames=fieldnames)
         writer_out.writeheader()
         writer_tmp.writeheader()
+        
 
         for row in reader:
-            if sample_is_bench(row["id"]):
+            if row["id"] and sample_is_bench(row["id"]):
                 writer_out.writerow(row)   # goes to separate CSV
             else:
                 writer_tmp.writerow(row)   # stays in original

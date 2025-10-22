@@ -30,7 +30,7 @@ MODELS = {
     "openai": run_openai,  # new
 }
 
-MAX_OPENAI_CALLS = 100
+MAX_OPENAI_CALLS = 250
 
 openai_cnt = 0
 

@@ -134,8 +134,9 @@ def get_from_iemocap():
                             if emotion in IEMOCAP_LABELS:
                                 file_label = IEMOCAP_LABELS[emotion]
                                 if file_label in LABELS:
+                                    normalized_id = "IEMOCAP_" + file
                                     file_path = sentence_path.replace(project_path, "")
-                                    matching_files.append((file_path, file_label))
+                                    matching_files.append((file_path, file_label, normalized_id))
                                     
     return matching_files
 
