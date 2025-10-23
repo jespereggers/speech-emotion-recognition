@@ -51,7 +51,7 @@ ls -l /opensmile/bin/SMILExtract
 (
 python3 benchmarking/create_snapshot.py $RANDOM && \
 python3 cleanup.py && \
-python3 create_manifest.py && \
+python3 create_index.py && \
 python3 normalize_data.py && \
 python3 split_bench_data.py && \
 python3 opensmile/create_features.py && \
@@ -65,20 +65,20 @@ python3 benchmarking/create_snapshot.py $RANDOM
 ) 2>&1 | tee run.log
 
 ```
-- `cleanup.py` stores files in `internal_data/` as a snapshot into `snapshots/` and clears caches, manifests, preprocessed data and more. <br>
+- `cleanup.py` stores files in `internal_data/` as a snapshot into `snapshots/` and clears caches, manifest, preprocessed data and more. <br>
 All other files explained below.
 
 ### Data Preprocessing
 
 - <ins>Create and normalize training data</ins>
 ```bash
-python3 create_manifest.py
+python3 create_index.py
 python3 normalize_data.py
 python3 split_bench_data.py
 ```
-`create_manifest.py` maps paths to training data in `training/` to their according emotion label in `create_manifest.py` maps paths to training data in `training/` to their according emotion label in `internal_data/manifest.csv`. <br>
+`create_index.py` maps paths to training data in `training/` to their according emotion label. Stored in `internal_data/index.csv`. <br>
 
-`normalize_data` creates a 16kHz, mono and normmalized volume pendant to all entries in the manifest. They're stored in `internal_data/normalized/`. <br>
+`normalize_data` creates a 16kHz, mono and normmalized and segmentates volume pendant to all entries in the index. Produces `internal_data/manifest.csv' and stores segmentated samples in `internal_data/normalized/`. <br>
 
 `split_bench_data` removes 10% of previous training data entries from `internal_data/manifest.csv` and creates a new `internal_data/manifest_bench.csv` for samples dedicated for benchmarking only.
 
@@ -119,7 +119,7 @@ python3 train_serm_w2v_sp.py
 python3 predict_serm_w2v_sp.py <input .wav-path>
 ```
 
-## Route RF (Supervised Learning w/ Random Forests)
+## RF-Model (Supervised Learning w/ Random Forests)
 
 - <ins>Train RF-Model</ins>
 ```bash
@@ -132,7 +132,7 @@ python3 train_rf_model.py
 python3 predict_rf_model.py <input .wav-path>
 ```
 
-## OPENAI GPT-4o Audio (External ref.)
+## OpenAI GPT-4o Audio (External ref.)
 
 - <ins>Conduct speech-emotion-recognition</ins>
 ```bash
