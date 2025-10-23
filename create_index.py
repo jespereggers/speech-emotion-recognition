@@ -1,6 +1,7 @@
 import os
 import csv
 import re
+import random
 
 from config import LABELS
 
@@ -50,6 +51,8 @@ IEMOCAP_LABELS = {
 
 project_path = os.path.abspath(__file__).split("/" + os.path.basename(__file__))[0]
 
+sample_cnt = 1
+
 
 def get_from_ravdess():
     if not os.path.isdir(project_path + "/training/RAVDESS"):
@@ -64,8 +67,7 @@ def get_from_ravdess():
                 file_label = RAVDESS_LABELS[file_name.split("-")[2]]
                 if file_label in LABELS:
                     file_path = os.path.join(root, file).replace(project_path, "")
-                    normalized_id = "RAVDESS_" + file
-                    matching_files.append((file_path, file_label, normalized_id))
+                    matching_files.append((file_path, file_label, get_id(), "RAVDESS", file_path))
 
     return matching_files
 
@@ -83,8 +85,7 @@ def get_from_crema_d():
                 file_label = CREMA_D_LABELS[file_name.split("_")[2]]
                 if file_label in LABELS:
                     file_path = os.path.join(root, file).replace(project_path, "")
-                    normalized_id = "CREMA_" + file
-                    matching_files.append((file_path, file_label, normalized_id))
+                    matching_files.append((file_path, file_label, get_id(), "CREMA-D", file_path))
 
     return matching_files
 
@@ -102,8 +103,7 @@ def get_from_tess():
                 file_label = TESS_LABELS[file_name.split("_")[2]]
                 if file_label in LABELS:
                     file_path = os.path.join(root, file).replace(project_path, "")
-                    normalized_id = "TESS_" + file
-                    matching_files.append((file_path, file_label, normalized_id))
+                    matching_files.append((file_path, file_label, get_id(), "TESS", file_path))
 
     return matching_files
 
@@ -134,9 +134,8 @@ def get_from_iemocap():
                             if emotion in IEMOCAP_LABELS:
                                 file_label = IEMOCAP_LABELS[emotion]
                                 if file_label in LABELS:
-                                    normalized_id = "IEMOCAP_" + file
                                     file_path = sentence_path.replace(project_path, "")
-                                    matching_files.append((file_path, file_label, normalized_id))
+                                    matching_files.append((file_path, file_label, get_id(), "IEMOCAP", file_path))
                                     
     return matching_files
 
@@ -211,6 +210,14 @@ def get_iemocap_emotion(wav_filename, iemocap_root):
     raise ValueError(f"Emotion not found for utterance ID: {utt_id}")
 
 
+def get_id() -> str:
+    global sample_cnt
+
+    id = str(sample_cnt) + "_" + str(random.randint(0, 9999)).zfill(4)
+    sample_cnt += 1
+
+    return id
+
 if __name__ == "__main__":
     files = []
 
@@ -227,12 +234,12 @@ if __name__ == "__main__":
         files.append(element)
 
     # Write to CSV
-    out_csv = os.path.join(project_path, "internal_data", "manifest.csv")
+    out_csv = os.path.join(project_path, "internal_data", "index.csv")
     os.makedirs(os.path.dirname(out_csv), exist_ok=True)
 
     with open(out_csv, mode="w", newline="") as f:
         writer = csv.writer(f)
-        writer.writerow(["filepath", "label", "id"])
+        writer.writerow(["filepath", "label", "id", "dataset", "origin"])
         writer.writerows(files)
 
-    print(f"Success: created manifest with {len(files)} entries.")
+    print(f"Success: created index with {len(files)} entries.")
