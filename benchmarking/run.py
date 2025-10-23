@@ -14,7 +14,11 @@ project_path = __file__.rsplit("/",2)[0]
 from predict_rf_model import run as run_rf
 from predict_serm_w2v_aap import run as run_aap
 from predict_serm_w2v_sp import run as run_sp
+from predict_serm_w2v_attn import run as run_attn
+from predict_serm_w2v_attn_nca_rf import run as run_attn_nca_rf
 from predict_openai import run as run_openai  # new
+
+from config import MODELS_TO_BENCH
 
 # Project paths
 project_path = Path(__file__).resolve().parents[1]
@@ -23,14 +27,16 @@ CACHE_PATH = project_path / "internal_data" / "results_cache.json"
 FAIL_LOG   = project_path / "internal_data" / "run_failures.log"
 
 # Models to run: key -> callable (kept your naming)
-MODELS = {
+models = {
     "rf_model": run_rf,
     "serm_w2v_aap": run_aap,
     "serm_w2v_sp": run_sp,
+    "serm_w2v_attn": run_attn,
+    "serm_w2v_attn_nca_rf": run_attn_nca_rf,
     "openai": run_openai,  # new
 }
 
-MAX_OPENAI_CALLS = 250
+MAX_OPENAI_CALLS = 0
 
 openai_cnt = 0
 
@@ -164,6 +170,11 @@ def main():
     global openai_cnt
     openai_cnt = 0
 
+    # clear models to bench
+    for model_id in list(models.keys()):
+        if not model_id in MODELS_TO_BENCH:
+            models.pop(model_id)
+
     results: Dict[str, Dict[str, Any]] = load_cache(CACHE_PATH)  # id -> {model_key: result}
     new_ok = 0
     skipped_full = 0
@@ -189,12 +200,12 @@ def main():
             entry = results.get(file_id, {})
 
             # If all models present, skip
-            if all(k in entry for k in MODELS.keys()):
+            if all(k in entry for k in models.keys()):
                 skipped_full += 1
                 continue
 
             # Run only missing models
-            for key, fn in MODELS.items():
+            for key, fn in models.items():
                 if key in entry:
                     continue
 

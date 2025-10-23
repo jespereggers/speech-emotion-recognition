@@ -5,6 +5,9 @@ import random
 
 from config import LABELS
 
+from config import DATASETS_TO_INCLUDE
+
+
 RAVDESS_LABELS = {
     "01": "neutral",
     "02": "calm",
@@ -221,17 +224,21 @@ def get_id() -> str:
 if __name__ == "__main__":
     files = []
 
-    for element in get_from_ravdess():
-        files.append(element)
+    if "ravdess" in DATASETS_TO_INCLUDE:
+        for element in get_from_ravdess():
+            files.append(element)
 
-    for element in get_from_crema_d():
-        files.append(element)
+    if "crema_d" in DATASETS_TO_INCLUDE:
+        for element in get_from_crema_d():
+            files.append(element)
 
-    for element in get_from_tess():
-        files.append(element)
+    if "tess" in DATASETS_TO_INCLUDE:
+        for element in get_from_tess():
+            files.append(element)
 
-    for element in get_from_iemocap():
-        files.append(element)
+    if "iemocap" in DATASETS_TO_INCLUDE:
+        for element in get_from_iemocap():
+            files.append(element)
 
     # Write to CSV
     out_csv = os.path.join(project_path, "internal_data", "index.csv")

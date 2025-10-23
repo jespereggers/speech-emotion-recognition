@@ -74,3 +74,50 @@ class W2VTemporalCNNMasked(nn.Module):
         x = self.pool(x, mask)
         x = self.fc(x)
         return x
+
+class MaskedAttentionPool1D(nn.Module):
+    """
+    Attention pooling over time with masking.
+    x:    [B, C, T]
+    mask: [B, 1, T] (True for valid frames)
+    returns: [B, C] (weighted sum over time)
+    """
+    def __init__(self, in_channels: int, attn_hidden: int = 128):
+        super().__init__()
+        self.proj1 = nn.Conv1d(in_channels, attn_hidden, kernel_size=1)
+        self.proj2 = nn.Conv1d(attn_hidden, 1, kernel_size=1)
+
+    def forward(self, x, mask):
+        # x: [B, C, T], mask: [B,1,T] (bool or numeric)
+        h = torch.tanh(self.proj1(x))            # [B, H, T]
+        logits = self.proj2(h).squeeze(1)        # [B, T]
+        m = mask.squeeze(1)                      # [B, T]
+        if m.dtype is not torch.bool:
+            m = m > 0                            # ensure boolean mask
+        logits = logits.masked_fill(~m, -1e9)
+        attn = torch.softmax(logits, dim=1)      # [B, T]
+        out = torch.sum(x * attn.unsqueeze(1), dim=2)  # [B, C]
+        return out
+
+class W2VTemporalCNNAttnMasked(nn.Module):
+    """
+    Temporal CNN with attention pooling over variable-length wav2vec2 embeddings.
+    Uses masked attention pooling instead of mean/std.
+    """
+    def __init__(self, in_channels=768, hidden=256, n_classes=4, dropout=0.2, attn_hidden=128):
+        super().__init__()
+        self.conv1 = nn.Conv1d(in_channels, hidden, kernel_size=5, padding=2)
+        self.bn1   = nn.BatchNorm1d(hidden)
+        self.conv2 = nn.Conv1d(hidden, hidden, kernel_size=5, padding=2)
+        self.bn2   = nn.BatchNorm1d(hidden)
+        self.dropout = nn.Dropout(dropout)
+        self.pool  = MaskedAttentionPool1D(hidden, attn_hidden=attn_hidden)
+        self.fc    = nn.Linear(hidden, n_classes)
+
+    def forward(self, x, mask):
+        x = F.relu(self.bn1(self.conv1(x)))
+        x = F.relu(self.bn2(self.conv2(x)))
+        x = self.dropout(x)
+        x = self.pool(x, mask)
+        x = self.fc(x)
+        return x

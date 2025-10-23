@@ -1,0 +1,60 @@
+import os
+import subprocess
+import sys
+
+
+def run(cmd: list[str]):
+    p = subprocess.Popen(cmd, stdout=sys.stdout, stderr=sys.stderr)
+    p.communicate()
+    if p.returncode != 0:
+        raise subprocess.CalledProcessError(p.returncode, cmd)
+
+
+def main():
+    # Step 1: precompute embeddings
+    print("\n=== STEP 1: Precompute wav2vec2 embeddings (var-length) ===\n")
+    run([
+        "python3", "-m", "torch_routes.precompute_w2v",
+        "--labels_csv", "internal_data/manifest.csv",
+        "--cache_dir",  "internal_data/w2v_cache",
+        "--workers",    "4",
+        "--w2v_last_n", "4",
+    ])
+
+    # Step 2: train attention model (feature extractor)
+    print("\n=== STEP 2: Train CNN head with attention pooling (feature extractor) ===\n")
+    run([
+        "python3", "-m", "torch_routes.train_w2v_attn",
+        "--labels_csv", "internal_data/manifest.csv",
+        "--cache_dir",  "internal_data/w2v_cache",
+        "--model_out",  "models/serm_w2v_attn.pth",
+        "--epochs",     "25",
+        "--batch_size", "32",
+        "--last_n",     "4",
+        "--attn_hidden","128",
+    ])
+
+    # Step 3: export pooled features
+    print("\n=== STEP 3: Export pooled features from attention model ===\n")
+    run([
+        "python3", "-m", "torch_routes.export_pooled_attn",
+        "--labels_csv", "internal_data/manifest.csv",
+        "--cache_dir",  "internal_data/w2v_cache",
+        "--model_path", "models/serm_w2v_attn.pth",
+        "--out_dir",    "internal_data/pooled_attn",
+    ])
+
+    # Step 4: train NCA + RF head on pooled features
+    print("\n=== STEP 4: Train NCA + RF head on pooled features ===\n")
+    run([
+        "python3", "-m", "scikit_routes.train_attn_nca_rf",
+        "--pooled_dir", "internal_data/pooled_attn",
+        "--out_path",   "models/serm_w2v_attn_nca_rf.joblib",
+        "--n_components","128",
+    ])
+
+    print("\nPipeline completed successfully!\n")
+
+
+if __name__ == "__main__":
+    main()

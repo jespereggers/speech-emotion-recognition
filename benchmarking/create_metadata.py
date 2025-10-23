@@ -56,7 +56,7 @@ def create_model_accuracies():
             accuracy_rate: float = 0.0
 
             if model_accuracies[model_id][emo_id][True] != 0:
-                accuracy_rate: float =  round(model_accuracies[model_id][emo_id][True] / total_predictions, 2)
+                accuracy_rate: float =  round(model_accuracies[model_id][emo_id][True] / total_predictions, 4)
             if model_id == "openai" and emo_id == "sad":
                 print(accuracy_rate)
             model_accuracies[model_id][emo_id] = accuracy_rate

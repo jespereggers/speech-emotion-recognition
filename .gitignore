@@ -40,3 +40,5 @@ training/
 internal_data/results_cache.json
 internal_data/models_accuracy.json
 snapshots/*
+_paper/*
+internal_data/pooled_attn/*
