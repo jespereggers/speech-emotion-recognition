@@ -114,6 +114,11 @@ python3 train_serm_w2v_sp.py
 ```
 `train_serm_w2v_sp` also calls `torch_routes/precompute_w2v.py` for precomputing training data. Then calls `torch_routes/train_w2v_sp.py` to perform training, which runs SP. <br>
 
+- <ins>Conduct speech-emotion-recognition</ins>
+```bash
+python3 predict_serm_w2v_sp.py <input .wav-path>
+```
+
 ## SERM-W2V-ATTN (CNN + W2V Encoding + Attention Pooling)
 
 Adds an attention pooling layer to weight informative frames instead of averaging/statistics, keeping the same wav2vec2 encoder and temporal CNN trunk.
@@ -129,13 +134,6 @@ python3 train_serm_w2v_attn.py
 python3 predict_serm_w2v_attn.py <input .wav-path>
 ```
 
-- <ins>Conduct speech-emotion-recognition</ins>
-```bash
-python3 predict_serm_w2v_sp.py <input .wav-path>
-```
-
-## RF-Model (Supervised Learning w/ Random Forests)
-
 ## SERM-W2V-ATTN-NCA-RF (ATTN features + NCA + RF)
 
 Runs the same wav2vec2 encoder and attention-pooled CNN trunk as SERM-W2V-ATTN to produce clip‑level vectors, then applies Neighborhood Components Analysis (NCA, regularized) for supervised dimensionality reduction and trains a Random Forest classifier on top.
@@ -149,6 +147,8 @@ python3 train_serm_w2v_attn_nca_rf.py
 ```bash
 python3 predict_serm_w2v_attn_nca_rf.py <input .wav-path>
 ```
+
+## RF-Model (Supervised Learning w/ Random Forests)
 
 - <ins>Train RF-Model</ins>
 ```bash
