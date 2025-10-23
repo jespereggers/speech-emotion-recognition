@@ -37,13 +37,17 @@ def create_model_accuracies():
             for model_id in data[sample_id]:
                 if model_accuracies.get(model_id) is None:
                     model_accuracies[model_id] = {k: [0,0].copy() for k in LABELS} # [#incorrect, #correct]
-
+                    model_accuracies[model_id]["overall"] = [0,0]
+                    
                 all_emos = data[sample_id][model_id]
                 predicted_emo = max(all_emos, key=all_emos.get)
-                true_emo = manifest_bench[sample_id]['label']
+
+                key = next(k for k in manifest_bench.keys() if sample_id in k)
+                true_emo = manifest_bench[key]['label']
 
                 if true_emo in LABELS:
                     model_accuracies[model_id][true_emo][predicted_emo == true_emo] += 1
+                    model_accuracies[model_id]["overall"][predicted_emo == true_emo] += 1
 
     # Calculate accuracy rates
     for model_id in model_accuracies:

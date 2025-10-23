@@ -179,7 +179,7 @@ def main():
         for row in reader:
             # Ensure leading "/" for your existing predictors
             csv_path = "/" + row[0].lstrip("/")
-            file_id = _basename(csv_path)
+            file_id = row[2]#_basename(csv_path)
 
             if file_id in seen_ids:
                 print(f"[WARN] Duplicate id in CSV: {file_id} (basename-only cache will merge).")
