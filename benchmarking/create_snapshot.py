@@ -11,7 +11,7 @@ def main():
 
     project_root = Path(__file__).resolve().parents[1]
     src_dir = project_root / "internal_data"
-    model_dir = project_root / "model"
+    model_dir = project_root / "models"
     config_file = project_root / "config.py"
     dst_dir = project_root / "snapshots" / snap_id
 
