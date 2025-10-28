@@ -40,7 +40,8 @@ def run(wav_path: str, last_n: int = 4, device: str = "auto") -> dict:
 
     # load checkpoint
     checkpoint = torch.load(model_path, map_location="cpu")
-    le_classes = checkpoint.get("le_classes", None)
+    # Prefer saved label names from training; fall back to legacy key
+    le_classes = checkpoint.get("le_classes", checkpoint.get("label_names", None))
     n_classes = len(le_classes) if le_classes is not None else len(LABELS)
 
     # model -> device
@@ -61,7 +62,8 @@ def run(wav_path: str, last_n: int = 4, device: str = "auto") -> dict:
     with torch.no_grad():
         emb = encoder.extract(wav)        # [C, T] on device
         X = emb.unsqueeze(0)              # [1, C, T]
-        mask = torch.ones(1, 1, emb.shape[1], device=emb.device)  # all frames valid
+        # all frames valid (boolean mask)
+        mask = torch.ones(1, 1, emb.shape[1], device=emb.device, dtype=torch.bool)
         logits = model(X, mask)           # [1, n_classes]
         probs = torch.softmax(logits, dim=1).squeeze(0).cpu().numpy()
 

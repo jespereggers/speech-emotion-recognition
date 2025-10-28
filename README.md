@@ -148,6 +148,24 @@ python3 train_serm_w2v_attn_nca_rf.py
 python3 predict_serm_w2v_attn_nca_rf.py <input .wav-path>
 ```
 
+## SERM-Spec-Att-NCA-RF (Spectrogram 2D CNN + Attention + NCA + RF)
+
+- Train full pipeline
+```bash
+python3 train_serm_spec_attn_nca_rf.py
+```
+
+- Predict on a file
+```bash
+python3 predict_serm_spec_attn_nca_rf.py <input .wav-path>
+```
+
+Notes:
+- Precomputes log-mel spectrograms for 655 ms, 16 kHz segments (64 mels, 64 frames),
+  trains a 2D CNN with spatial attention pooling, exports pooled clip-level features,
+  then fits NCA (+ optional L2 if available) and a Random Forest classifier.
+  Torchvision pretrained weights are optional; if unavailable offline, the model trains from scratch.
+
 ## RF-Model (Supervised Learning w/ Random Forests)
 
 - <ins>Train RF-Model</ins>

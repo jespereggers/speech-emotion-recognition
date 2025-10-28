@@ -11,7 +11,7 @@ REMOVAL_PATHS = [
     "internal_data/opensmile/features/",
     "internal_data/w2v_cache/",
     "internal_data/pooled_attn/",
-    "internal_data/"
+    "internal_data/",
     "models/"
 ]
 

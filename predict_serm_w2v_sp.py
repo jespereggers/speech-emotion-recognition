@@ -44,7 +44,8 @@ def run(wav_path: str,
 
     # load checkpoint (saved by SP training)
     checkpoint = torch.load(model_path, map_location="cpu")
-    le_classes = checkpoint.get("le_classes", None)  # list or None
+    # Prefer saved label names from training; fall back to legacy key
+    le_classes = checkpoint.get("le_classes", checkpoint.get("label_names", None))  # list or None
 
     n_classes = len(le_classes) if le_classes is not None else len(LABELS)
     model = W2VTemporalCNNMasked(in_channels=768, hidden=256, n_classes=n_classes).to(device)
@@ -65,7 +66,7 @@ def run(wav_path: str,
     with torch.no_grad():
         emb = encoder.extract(wav)        # [C, T] on device
         X = emb.unsqueeze(0)              # [1, C, T]
-        mask = torch.ones(1, 1, emb.shape[1], device=emb.device)  # all frames valid
+        mask = torch.ones(1, 1, emb.shape[1], device=emb.device, dtype=torch.bool)  # all frames valid
         logits = model(X, mask)           # [1, n_classes]
         probs = torch.softmax(logits, dim=1).squeeze(0).cpu().numpy()
 

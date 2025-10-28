@@ -1,9 +1,10 @@
 import getpass
 
-LABELS = ["angry", "happy", "neutral", "sad"]
+LABELS = ["angry", "happy", "neutral", "sad", "fearful", "disgust"]
+
 OPENSMILE_BIN_PATH = f"/home/{getpass.getuser()}/opensmile/build/progsrc/smilextract/SMILExtract"
 OPENSMILE_CONF_PATH = f"/home/{getpass.getuser()}/opensmile/config/emobase/emobase.conf"
 
-MODELS_TO_BENCH = ["serm_w2v_attn", "serm_w2v_attn_nca_rf"]
+MODELS_TO_BENCH = ["serm_spec_attn_rnca_rf"]
 
 DATASETS_TO_INCLUDE = ["tess"]

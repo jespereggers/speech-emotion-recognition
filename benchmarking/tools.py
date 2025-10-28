@@ -5,10 +5,21 @@ project_path = __file__.rsplit("/",2)[0]
 
 
 def sample_is_bench(file_name: str) -> bool:
-    sample_id = int(hashlib.sha256(file_name.encode()).hexdigest(), 16)
-    if (sample_id%10) == 1:
-        return True
-    return False
+    """
+    Decide if a sample should go to the benchmark split.
+
+    IMPORTANT: Split by base sample id (group-level), not by individual
+    segment id. This prevents leakage where different segments from the
+    same original utterance are split across train and benchmark.
+
+    We treat anything after the last underscore as a segment suffix
+    and compute the hash on the base part only. Example:
+      "abc_3" and "abc_7" both map to base "abc" and will land in the
+      same split.
+    """
+    base = file_name.rsplit("_", 1)[0] if "_" in file_name else file_name
+    sample_id = int(hashlib.sha256(base.encode()).hexdigest(), 16)
+    return (sample_id % 10) == 1
 
 def iterate_files(directory: str):
     base = Path(directory)

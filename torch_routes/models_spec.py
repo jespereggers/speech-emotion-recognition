@@ -1,0 +1,103 @@
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+try:
+    from torchvision.models import resnet18
+    _HAS_TORCHVISION = True
+except Exception:
+    _HAS_TORCHVISION = False
+
+
+class SpecAttentionPool2D(nn.Module):
+    """
+    Spatial attention pooling over 2D feature maps.
+    x: [B, C, H, W] -> returns [B, C]
+    """
+    def __init__(self, in_channels: int, attn_hidden: int = 128):
+        super().__init__()
+        self.proj1 = nn.Conv2d(in_channels, attn_hidden, kernel_size=1)
+        self.proj2 = nn.Conv2d(attn_hidden, 1, kernel_size=1)
+
+    def forward(self, x):
+        h = torch.tanh(self.proj1(x))          # [B, Hh, H, W]
+        logits = self.proj2(h)                 # [B, 1, H, W]
+        logits = logits.flatten(2)             # [B, 1, H*W]
+        attn = torch.softmax(logits, dim=2)    # [B, 1, H*W]
+        x_flat = x.flatten(2)                  # [B, C, H*W]
+        out = torch.sum(x_flat * attn, dim=2)  # [B, C]
+        return out
+
+
+class SpecResnetAttn(nn.Module):
+    """
+    Spectrogram 2D CNN with attention pooling.
+    Backbone: ResNet18-style trunk (torchvision if available), first conv adjusted to 1 channel.
+    """
+    def __init__(self, n_classes: int, attn_hidden: int = 128, pretrained: bool = False, dropout: float = 0.2):
+        super().__init__()
+        if _HAS_TORCHVISION:
+            # Newer torchvision uses weights arg; pretrained handled by weights=None/DEFAULT
+            try:
+                from torchvision.models import ResNet18_Weights
+                weights = ResNet18_Weights.DEFAULT if pretrained else None
+                backbone = resnet18(weights=weights)
+            except Exception:
+                backbone = resnet18(pretrained=pretrained)
+        else:
+            # Minimal fallback: small conv stack
+            backbone = None
+
+        self.use_tv = _HAS_TORCHVISION and backbone is not None
+
+        if self.use_tv:
+            # Adapt first conv to 1-channel input
+            conv1 = backbone.conv1
+            new_conv1 = nn.Conv2d(1, conv1.out_channels, kernel_size=conv1.kernel_size,
+                                  stride=conv1.stride, padding=conv1.padding, bias=False)
+            with torch.no_grad():
+                if conv1.weight.shape[1] == 3:
+                    new_conv1.weight[:] = conv1.weight.mean(dim=1, keepdim=True)
+                else:
+                    new_conv1.weight[:] = conv1.weight
+            backbone.conv1 = new_conv1
+
+            # Use layers up to the final conv (exclude avgpool/fc)
+            self.stem = nn.Sequential(
+                backbone.conv1,
+                backbone.bn1,
+                backbone.relu,
+                backbone.maxpool,
+                backbone.layer1,
+                backbone.layer2,
+                backbone.layer3,
+                backbone.layer4,
+            )
+            feat_channels = backbone.fc.in_features  # 512 for resnet18
+        else:
+            # Fallback small CNN
+            self.stem = nn.Sequential(
+                nn.Conv2d(1, 32, 3, padding=1), nn.BatchNorm2d(32), nn.ReLU(), nn.MaxPool2d(2),
+                nn.Conv2d(32, 64, 3, padding=1), nn.BatchNorm2d(64), nn.ReLU(), nn.MaxPool2d(2),
+                nn.Conv2d(64, 128, 3, padding=1), nn.BatchNorm2d(128), nn.ReLU(),
+            )
+            feat_channels = 128
+
+        self.dropout = nn.Dropout(dropout)
+        self.pool = SpecAttentionPool2D(feat_channels, attn_hidden=attn_hidden)
+        self.fc = nn.Linear(feat_channels, n_classes)
+
+    def forward(self, x):
+        z = self.stem(x)
+        z = self.dropout(z)
+        h = self.pool(z)
+        logits = self.fc(h)
+        return logits
+
+    @torch.no_grad()
+    def pooled_forward(self, x):
+        z = self.stem(x)
+        z = self.dropout(z)
+        h = self.pool(z)
+        return h
+

@@ -22,7 +22,7 @@ SYSTEM_PROMPT = (
     "Probabilities must be floats and sum to 1."
 )
 
-project_path = __file__.rsplit("/",2)[0]
+project_path = __file__.rsplit("/",1)[0]
 
 
 
@@ -44,7 +44,7 @@ def run(wav_file_path: str) -> dict:
             {
                 "role": "user",
                 "content": [
-                    {"type": "text", "text": "Classify the emotion and return only the JSON."},
+                    {"type": "text", "text": "Classify and respond in JSON."},
                     {"type": "input_audio", "input_audio": {"data": encoded, "format": "wav"}},
                 ],
             },
@@ -52,6 +52,7 @@ def run(wav_file_path: str) -> dict:
     )
 
     content = completion.choices[0].message.content
+    #print(content)
     text = "".join(getattr(part, "text", "") for part in content) if isinstance(content, list) else str(content)
 
     # Best-effort: extract JSON block if anything extra slipped in

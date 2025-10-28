@@ -16,6 +16,7 @@ from predict_serm_w2v_aap import run as run_aap
 from predict_serm_w2v_sp import run as run_sp
 from predict_serm_w2v_attn import run as run_attn
 from predict_serm_w2v_attn_nca_rf import run as run_attn_nca_rf
+from predict_serm_spec_attn_nca_rf import run as run_spec_attn_nca_rf
 from predict_openai import run as run_openai  # new
 
 from config import MODELS_TO_BENCH
@@ -33,6 +34,7 @@ models = {
     "serm_w2v_sp": run_sp,
     "serm_w2v_attn": run_attn,
     "serm_w2v_attn_nca_rf": run_attn_nca_rf,
+    "serm_spec_attn_nca_rf": run_spec_attn_nca_rf,
     "openai": run_openai,  # new
 }
 
