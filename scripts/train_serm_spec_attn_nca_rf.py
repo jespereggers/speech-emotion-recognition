@@ -52,7 +52,6 @@ def main():
         "--out_path",   "models/serm_spec_attn_nca_rf.joblib",
         "--n_components","128",
     ])
-
     print("\nPipeline completed successfully!\n")
 
 

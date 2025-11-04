@@ -36,9 +36,11 @@ def create_model_accuracies():
         for sample_id in data:
             for model_id in data[sample_id]:
                 if model_accuracies.get(model_id) is None:
-                    model_accuracies[model_id] = {k: [0,0].copy() for k in LABELS} # [#incorrect, #correct]
-                    model_accuracies[model_id]["overall"] = [0,0]
-                    
+                    model_accuracies[model_id] = {k: {}.copy() for k in LABELS} # [#incorrect, #correct]
+
+                    for emo_id in model_accuracies.get(model_id):
+                        model_accuracies[model_id][emo_id] = {k: 0 for k in LABELS} # [#incorrect, #correct]
+
                 all_emos = data[sample_id][model_id]
                 predicted_emo = max(all_emos, key=all_emos.get)
 
@@ -46,20 +48,31 @@ def create_model_accuracies():
                 true_emo = manifest_bench[key]['label']
 
                 if true_emo in LABELS:
-                    model_accuracies[model_id][true_emo][predicted_emo == true_emo] += 1
-                    model_accuracies[model_id]["overall"][predicted_emo == true_emo] += 1
+                    model_accuracies[model_id][true_emo][predicted_emo] += 1
 
     # Calculate accuracy rates
-    for model_id in model_accuracies:
-        for emo_id in model_accuracies[model_id]:
-            total_predictions = model_accuracies[model_id][emo_id][False] + model_accuracies[model_id][emo_id][True]
-            accuracy_rate: float = 0.0
+    model_accuracies['meta'] = {k: {}.copy() for k in data[sample_id]}
 
-            if model_accuracies[model_id][emo_id][True] != 0:
-                accuracy_rate: float =  round(model_accuracies[model_id][emo_id][True] / total_predictions, 4)
-            if model_id == "openai" and emo_id == "sad":
-                print(accuracy_rate)
-            model_accuracies[model_id][emo_id] = accuracy_rate
+    # Add metadata entry
+    for emo_id in model_accuracies.get(model_id):
+        model_accuracies['meta'][model_id] = {k: 0 for k in LABELS}  # [#incorrect, #correct]
+
+    # Fill metadata entries with content
+    total_cnt = 0
+    total_success_cnt = 0
+    for model_id in model_accuracies['meta']:
+
+        for emo_id in model_accuracies['meta'][model_id].copy():
+            total_cnt_emo_id = sum(model_accuracies[model_id][emo_id].values())
+            total_cnt += total_cnt_emo_id
+
+            total_success_cnt_emo_id = model_accuracies[model_id][emo_id][emo_id]
+            total_success_cnt += total_success_cnt_emo_id
+
+            accuracy: float = round(total_success_cnt_emo_id / total_cnt_emo_id, 3)
+            model_accuracies['meta'][model_id][emo_id] = accuracy
+
+    model_accuracies['meta'][model_id]['overall'] = round(total_success_cnt / total_cnt, 3)
 
     # Store results
     with open(OUT_PATH, "w", encoding="utf-8") as f_out:

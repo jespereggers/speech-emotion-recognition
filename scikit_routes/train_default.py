@@ -7,6 +7,7 @@ from sklearn.metrics import classification_report, confusion_matrix, balanced_ac
 import joblib
 import os
 
+
 def load_data(path):
     df = pd.read_csv(path)
     if 'label' not in df.columns:
@@ -59,6 +60,7 @@ def main(features_csv, out_model):
     }
     joblib.dump(save_obj, out_model)
     print("Saved model to", out_model)
+
 
 if __name__ == "__main__":
     import argparse

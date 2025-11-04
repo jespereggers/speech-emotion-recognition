@@ -1,0 +1,21 @@
+{
+    "model_id": "serm_spec_attn_rnca_rf",
+    "training": {
+        "TESS": {
+            "happy": 214,
+            "neutral": 235,
+            "angry": 160,
+            "fearful": 193,
+            "sad": 312,
+            "disgust": 303
+        },
+        "overall": {
+            "happy": 214,
+            "neutral": 235,
+            "angry": 160,
+            "fearful": 193,
+            "sad": 312,
+            "disgust": 303
+        }
+    }
+}
