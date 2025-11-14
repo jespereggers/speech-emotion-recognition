@@ -1,3 +1,4 @@
+import argparse
 import subprocess
 import sys
 
@@ -10,6 +11,13 @@ def run(cmd: list[str]):
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--model-id", default=None)
+    args = parser.parse_args()
+
+    model_id = args.model_id
+    final_out = f"models/{model_id}.joblib" if model_id else "models/serm_spec_attn_nca_rf.joblib"
+
     # Step 1: precompute spectrograms
     print("\n=== STEP 1: Precompute spectrograms (log-mel) ===\n")
     run([
@@ -45,11 +53,11 @@ def main():
     ])
 
     # Step 4: train RNCA + RF head on pooled features
-    print("\n=== STEP 4: Train NCA + RF head on pooled features ===\n")
+    print(f"\n=== STEP 4: Train NCA + RF head on pooled features (out → {final_out}) ===\n")
     run([
         "python3", "-m", "scikit_routes.train_spec_attn_nca_rf",
         "--pooled_dir", "internal_data/pooled_spec_attn",
-        "--out_path",   "models/serm_spec_attn_nca_rf.joblib",
+        "--out_path",   final_out,
         "--n_components","128",
     ])
     print("\nPipeline completed successfully!\n")
