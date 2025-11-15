@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import json
 import subprocess
 import sys
 import uuid
@@ -44,9 +45,15 @@ def main():
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
     model_id = unique_model_id()
 
+    metrics_path = MODELS_DIR / f"{model_id}_metrics.json"
+
     print(f"Running training script: {script_name} (model_id={model_id})")
     subprocess.run(
-        ["python3", str(script_path), "--model-id", model_id],
+        [
+            "python3", str(script_path),
+            "--model-id", model_id,
+            "--metrics-out", str(metrics_path),
+        ],
         check=True,
     )
 
@@ -55,12 +62,20 @@ def main():
     print(f"Stored trained model at {rel_artifact}")
 
     training_meta = gen_meta()
+    training_metrics = {}
+    if metrics_path.exists():
+        with open(metrics_path, "r", encoding="utf-8") as f:
+            training_metrics = json.load(f)
+        metrics_path.unlink()
+    else:
+        print(f"Warning: metrics file {metrics_path.relative_to(PROJECT_ROOT)} not found.")
     meta = {
         "model_id": model_id,
         "model_name": model_name,
         "artifact": str(rel_artifact),
         "script": str(script_path),
         "training": training_meta,
+        "training_metrics": training_metrics,
     }
     meta_path = MODELS_DIR / f"{model_id}.json"
     save_json(meta, meta_path.relative_to(PROJECT_ROOT))

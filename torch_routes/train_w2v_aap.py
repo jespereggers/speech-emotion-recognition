@@ -1,8 +1,8 @@
 import os
+import json
 import argparse
 import torch
 import torch.nn as nn
-import numpy as np
 from torch.utils.data import DataLoader
 
 from torch_routes.dataset_w2v_precomputed import PrecomputedWav2VecDataset
@@ -27,6 +27,7 @@ def main(
     lr: float = 1e-3,
     num_workers: int = 4,
     last_n: int = 4,
+    metrics_out=None,
 ):
     set_seed(42)
 
@@ -62,7 +63,7 @@ def main(
 
     # 5) shared training loop
     os.makedirs(os.path.dirname(model_out), exist_ok=True)
-    train_eval_loop(
+    metrics = train_eval_loop(
         model=model,
         optimizer=optimizer,
         criterion=criterion,
@@ -76,6 +77,11 @@ def main(
         forward_kwargs_fn=forward_kwargs_fn
     )
 
+    if metrics_out:
+        os.makedirs(os.path.dirname(metrics_out), exist_ok=True)
+        with open(metrics_out, "w", encoding="utf-8") as f:
+            json.dump(metrics, f, ensure_ascii=False, indent=2)
+
 if __name__ == "__main__":
     root = os.path.abspath(__file__).split("/torch_routes")[0]
     p = argparse.ArgumentParser()
@@ -87,5 +93,6 @@ if __name__ == "__main__":
     p.add_argument("--lr", type=float, default=1e-3)
     p.add_argument("--num_workers", type=int, default=min(4, os.cpu_count() or 2))
     p.add_argument("--last_n", type=int, default=4)
+    p.add_argument("--metrics_out", default=None)
     args = p.parse_args()
     main(**vars(args))

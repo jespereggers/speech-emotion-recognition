@@ -13,9 +13,11 @@ def run(cmd: list[str]):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model-id", default=None)
+    parser.add_argument("--metrics-out", default=None)
     args = parser.parse_args()
 
     model_id = args.model_id
+    metrics_out = args.metrics_out
     final_out = f"models/{model_id}.joblib" if model_id else "models/serm_spec_attn_nca_rf.joblib"
 
     # Step 1: precompute spectrograms
@@ -31,7 +33,7 @@ def main():
 
     # Step 2: train spectrogram attention model (feature extractor)
     print("\n=== STEP 2: Train 2D CNN + attention (feature extractor) ===\n")
-    run([
+    cmd = [
         "python3", "-m", "torch_routes.train_spec_attn",
         "--labels_csv", "internal_data/manifest.csv",
         "--cache_dir",  "internal_data/spec_cache",
@@ -40,7 +42,10 @@ def main():
         "--batch_size", "32",
         "--attn_hidden","128",
         # add "--pretrained" if torchvision weights available locally
-    ])
+    ]
+    if metrics_out:
+        cmd.extend(["--metrics_out", metrics_out])
+    run(cmd)
 
     # Step 3: export pooled features
     print("\n=== STEP 3: Export pooled features from spectrogram attention model ===\n")

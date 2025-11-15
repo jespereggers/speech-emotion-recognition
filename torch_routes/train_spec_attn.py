@@ -1,4 +1,5 @@
 import os
+import json
 import argparse
 import torch
 import torch.nn as nn
@@ -14,7 +15,8 @@ from torch_routes.common.train_shared import (
 
 def main(labels_csv: str, cache_dir: str, model_out: str,
          epochs: int = 15, batch_size: int = 32, lr: float = 1e-3,
-         num_workers: int = 4, attn_hidden: int = 128, pretrained: bool = False):
+         num_workers: int = 4, attn_hidden: int = 128, pretrained: bool = False,
+         metrics_out=None):
     set_seed(42)
 
     df = load_labels_df(labels_csv)
@@ -45,7 +47,7 @@ def main(labels_csv: str, cache_dir: str, model_out: str,
 
     os.makedirs(os.path.dirname(model_out), exist_ok=True)
     # Train using shared loop; no extra forward kwargs needed
-    train_eval_loop(
+    metrics = train_eval_loop(
         model=model,
         optimizer=optimizer,
         criterion=criterion,
@@ -57,6 +59,11 @@ def main(labels_csv: str, cache_dir: str, model_out: str,
         epochs=epochs,
         device=device,
     )
+
+    if metrics_out:
+        os.makedirs(os.path.dirname(metrics_out), exist_ok=True)
+        with open(metrics_out, "w", encoding="utf-8") as f:
+            json.dump(metrics, f, ensure_ascii=False, indent=2)
 
 
 if __name__ == "__main__":
@@ -71,6 +78,6 @@ if __name__ == "__main__":
     p.add_argument("--num_workers", type=int, default=min(4, os.cpu_count() or 2))
     p.add_argument("--attn_hidden", type=int, default=128)
     p.add_argument("--pretrained", action="store_true")
+    p.add_argument("--metrics_out", default=None)
     args = p.parse_args()
     main(**vars(args))
-

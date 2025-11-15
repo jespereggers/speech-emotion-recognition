@@ -42,3 +42,4 @@ internal_data/models_accuracy.json
 snapshots/*
 _paper/*
 internal_data/*
+models/*
