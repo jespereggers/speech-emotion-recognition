@@ -1,11 +1,12 @@
 import os
 import csv
 import re
-import random
 
 from config import LABELS
 
 from config import DATASETS_TO_INCLUDE
+
+from tools.main import sha256_base62
 
 
 RAVDESS_LABELS = {
@@ -54,8 +55,6 @@ IEMOCAP_LABELS = {
 
 project_path = os.path.abspath(__file__).split("/" + os.path.basename(__file__))[0]
 
-sample_cnt = 1
-
 
 def get_from_ravdess():
     if not os.path.isdir(project_path + "/training/RAVDESS"):
@@ -70,7 +69,7 @@ def get_from_ravdess():
                 file_label = RAVDESS_LABELS[file_name.split("-")[2]]
                 if file_label in LABELS:
                     file_path = os.path.join(root, file).replace(project_path, "")
-                    matching_files.append((file_path, file_label, get_id(), "RAVDESS", file_path))
+                    matching_files.append((file_path, file_label, get_id(file_path), "RAVDESS", file_path))
 
     return matching_files
 
@@ -88,7 +87,7 @@ def get_from_crema_d():
                 file_label = CREMA_D_LABELS[file_name.split("_")[2]]
                 if file_label in LABELS:
                     file_path = os.path.join(root, file).replace(project_path, "")
-                    matching_files.append((file_path, file_label, get_id(), "CREMA-D", file_path))
+                    matching_files.append((file_path, file_label, get_id(file_path), "CREMA-D", file_path))
 
     return matching_files
 
@@ -106,7 +105,7 @@ def get_from_tess():
                 file_label = TESS_LABELS[file_name.split("_")[2]]
                 if file_label in LABELS:
                     file_path = os.path.join(root, file).replace(project_path, "")
-                    matching_files.append((file_path, file_label, get_id(), "TESS", file_path))
+                    matching_files.append((file_path, file_label, get_id(file_path), "TESS", file_path))
 
     return matching_files
 
@@ -138,7 +137,7 @@ def get_from_iemocap():
                                 file_label = IEMOCAP_LABELS[emotion]
                                 if file_label in LABELS:
                                     file_path = sentence_path.replace(project_path, "")
-                                    matching_files.append((file_path, file_label, get_id(), "IEMOCAP", file_path))
+                                    matching_files.append((file_path, file_label, get_id(file_path), "IEMOCAP", file_path))
                                     
     return matching_files
 
@@ -213,12 +212,8 @@ def get_iemocap_emotion(wav_filename, iemocap_root):
     raise ValueError(f"Emotion not found for utterance ID: {utt_id}")
 
 
-def get_id() -> str:
-    global sample_cnt
-
-    id = str(sample_cnt) + "_" + str(random.randint(0, 9999)).zfill(4)
-    sample_cnt += 1
-
+def get_id(file_path: str) -> str:
+    id = sha256_base62(file_path)
     return id
 
 if __name__ == "__main__":

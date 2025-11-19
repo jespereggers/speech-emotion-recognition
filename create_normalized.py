@@ -120,19 +120,6 @@ def list_existing_segments(norm_dir: str, base_sample_id: str) -> List[Tuple[str
     return out
 
 
-def write_manifest(manifest_path: str, rows: List[List[str]]) -> None:
-    """
-    Atomically write manifest.csv with fixed header: filepath,label,id,dataset,origin
-    """
-    header_out = ["filepath", "label", "id", "dataset", "origin"]
-    tmp_path = manifest_path + ".tmp"
-    with open(tmp_path, "w", newline='', encoding='utf-8') as f:
-        w = csv.writer(f)
-        w.writerow(header_out)
-        w.writerows(rows)
-    os.replace(tmp_path, manifest_path)
-
-
 def main():
     index_csv   = os.path.join(project_path, "internal_data/index.csv")
     manifest    = os.path.join(project_path, "internal_data/manifest.csv")
@@ -267,11 +254,9 @@ def main():
         print("[ERROR] No segments produced. manifest.csv not created.")
         return
 
-    # Write fresh manifest.csv with the fixed header
-    write_manifest(manifest, segment_rows)
     print(
         "Done.\n"
-        f"manifest.csv created with {len(segment_rows)} segment rows\n"
+        f"Normalizations present: {len(segment_rows)}\n"
         f"Skipped malformed: {skipped_malformed} | "
         f"Failed normalize: {failed_normalize} | "
         f"Failed segment: {failed_segment}"

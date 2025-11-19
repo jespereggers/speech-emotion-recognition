@@ -8,3 +8,14 @@ OPENSMILE_CONF_PATH = f"/home/{getpass.getuser()}/opensmile/config/emobase/emoba
 MODELS_TO_BENCH = ["serm_spec_attn_rnca_rf"]
 
 DATASETS_TO_INCLUDE = ["tess"]
+
+# ------- Data Aggregation -------
+
+# (1) Index
+INDEX_LABELS = ["angry", "happy", "neutral", "sad", "fearful", "disgust"]
+
+# (2) Normalization
+
+# (3) Manifest
+MANIFEST_LABELS = ["angry", "happy", "neutral", "sad", "fearful", "disgust"]
+MANIFEST_DB = {"tess": 950, "iemocap": 950, "ravdess": 950, "crema_d": 950}
