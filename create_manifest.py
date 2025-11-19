@@ -1,5 +1,8 @@
 import csv
+import json
+import sys
 from pathlib import Path
+from collections import defaultdict
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 BASE_DIR = PROJECT_ROOT / "internal_data"
@@ -7,82 +10,117 @@ NORMALIZED_DIR = BASE_DIR / "normalized"
 INDEX_CSV = BASE_DIR / "index.csv"
 MANIFEST_CSV = BASE_DIR / "manifest.csv"
 
+DEFAULT_CONFIG = PROJECT_ROOT / "config" / "manifest_default.json"
 
+
+# ---------------------------------------------------------
+# Load index.csv → base_id → full row
+# ---------------------------------------------------------
 def load_index(index_path: Path):
-    """
-    Load index.csv and return a mapping from id -> row info.
-    Example row in index.csv:
-    filepath,label,id,dataset,origin
-    /training/RAVDESS/...wav,happy,1ark4e3j,RAVDESS,/training/RAVDESS/...wav
-    """
     id_map = {}
     with index_path.open("r", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         for row in reader:
-            base_id = row["id"]  # e.g. "1ark4e3j"
+            base_id = row["id"]
             id_map[base_id] = row
     return id_map
 
 
-def include_segment(base_info: dict) -> bool:
-    """
-    Filter function: decide whether a file (by its base index row) should be included.
-    """
-    allow: bool = True
+# ---------------------------------------------------------
+# Load configuration JSON
+# ---------------------------------------------------------
+def load_config():
+    if len(sys.argv) > 1:
+        cfg_path = Path(sys.argv[1])
+        print(f"[INFO] Using config file: {cfg_path}")
+    else:
+        cfg_path = DEFAULT_CONFIG
+        print(f"[INFO] No config specified → using default: {cfg_path}")
 
-    if base_info.get("dataset") != "TESS":
-        allow = False
+    if not cfg_path.exists():
+        raise FileNotFoundError(f"Config file not found: {cfg_path}")
 
-    return allow
+    with cfg_path.open("r", encoding="utf-8") as f:
+        cfg = json.load(f)
+
+    # Normalize
+    cfg["LABELS"] = set(cfg.get("LABELS", []))
+    cfg["SOURCES"] = set(s.lower() for s in cfg.get("SOURCES", []))
+    cfg["LABEL_MAX"] = cfg.get("LABEL_MAX", None)
+
+    return cfg
 
 
+# ---------------------------------------------------------
+# Build manifest.csv with filters
+# ---------------------------------------------------------
 def build_manifest():
-    # 1) Load original index
+    config = load_config()
     id_map = load_index(INDEX_CSV)
 
-    # 2) Prepare manifest.csv writer
+    # Track how many samples per emotion we already added
+    label_counter = defaultdict(int)
+
     fieldnames = ["filepath", "label", "id", "dataset", "origin"]
+
     with MANIFEST_CSV.open("w", encoding="utf-8", newline="") as out_f:
         writer = csv.DictWriter(out_f, fieldnames=fieldnames)
         writer.writeheader()
 
-        # 3) Iterate over all .wav files in normalized
         for wav_path in sorted(NORMALIZED_DIR.glob("*.wav")):
-            name = wav_path.name          # e.g. "1ark4e3j_1.wav"
-            stem = wav_path.stem          # e.g. "1ark4e3j_1"
+            name = wav_path.name        # e.g. "1ark4e3j_1.wav"
+            stem = wav_path.stem        # e.g. "1ark4e3j_1"
 
-            # split into base id and segment index
-            # "1ark4e3j_1" -> base_id = "1ark4e3j", segment_idx = "1"
+            # Expect format baseid_segmentindex
             if "_" not in stem:
-                print(f"Skipping file with unexpected name format: {name}")
+                print(f"Skipping unexpected filename: {name}")
                 continue
 
             base_id, segment_idx = stem.rsplit("_", 1)
 
             if base_id not in id_map:
-                print(f"Warning: base id {base_id} not found in index.csv (file {name})")
+                print(f"Warning: base id {base_id} not found in index.csv ({name})")
                 continue
 
             base_info = id_map[base_id]
 
-            # apply filter (e.g. only RAVDESS)
-            if not include_segment(base_info):
+            # ------------ FILTER STEP -----------------
+
+            label = base_info["label"]
+            dataset = base_info["dataset"].lower()
+
+            # FILTER 1: allowed labels
+            if config["LABELS"] and label not in config["LABELS"]:
                 continue
 
-            # build new row
-            new_id = f"{base_id}_{segment_idx}"  # e.g. "1ark4e3j_1"
-            row = {
-                "filepath": str(wav_path),        # new normalized path
-                "label": base_info["label"],
+            # FILTER 2: allowed dataset sources
+            if config["SOURCES"] and dataset not in config["SOURCES"]:
+                continue
+
+            # FILTER 3: max samples per label
+            if config["LABEL_MAX"] is not None:
+                if label_counter[label] >= config["LABEL_MAX"]:
+                    continue
+
+            # Passed filters → include
+            label_counter[label] += 1
+
+            new_id = f"{base_id}_{segment_idx}"
+
+            writer.writerow({
+                "filepath": str(wav_path),
+                "label": label,
                 "id": new_id,
                 "dataset": base_info["dataset"],
-                "origin": base_info["origin"],    # original file path
-            }
+                "origin": base_info["origin"],
+            })
 
-            writer.writerow(row)
+    print(f"[SUCCESS] Manifest created: {MANIFEST_CSV}")
+    print("[INFO] Included sample counts per emotion:")
+    for lab, count in label_counter.items():
+        print(f"  {lab}: {count}")
 
-    print(f"Manifest written to {MANIFEST_CSV}")
 
-
+# ---------------------------------------------------------
 if __name__ == "__main__":
     build_manifest()

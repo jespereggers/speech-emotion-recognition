@@ -2,9 +2,9 @@ import os
 import csv
 import re
 
-from config import LABELS
+from config import INDEX_LABELS
 
-from config import DATASETS_TO_INCLUDE
+from config import INDEX_DB
 
 from tools.main import sha256_base62
 
@@ -67,7 +67,7 @@ def get_from_ravdess():
             if file.startswith("03-01") and "Identifier" not in file:
                 file_name = os.path.splitext(file)[0]
                 file_label = RAVDESS_LABELS[file_name.split("-")[2]]
-                if file_label in LABELS:
+                if file_label in INDEX_LABELS:
                     file_path = os.path.join(root, file).replace(project_path, "")
                     matching_files.append((file_path, file_label, get_id(file_path), "RAVDESS", file_path))
 
@@ -85,7 +85,7 @@ def get_from_crema_d():
             if file.endswith(".wav") and "Identifier" not in file:
                 file_name = os.path.splitext(file)[0]
                 file_label = CREMA_D_LABELS[file_name.split("_")[2]]
-                if file_label in LABELS:
+                if file_label in INDEX_LABELS:
                     file_path = os.path.join(root, file).replace(project_path, "")
                     matching_files.append((file_path, file_label, get_id(file_path), "CREMA-D", file_path))
 
@@ -103,7 +103,7 @@ def get_from_tess():
             if file.endswith(".wav") and "Identifier" not in file:
                 file_name = os.path.splitext(file)[0]
                 file_label = TESS_LABELS[file_name.split("_")[2]]
-                if file_label in LABELS:
+                if file_label in INDEX_LABELS:
                     file_path = os.path.join(root, file).replace(project_path, "")
                     matching_files.append((file_path, file_label, get_id(file_path), "TESS", file_path))
 
@@ -135,7 +135,7 @@ def get_from_iemocap():
                             emotion = get_iemocap_emotion_from_wav(sentence_path)
                             if emotion in IEMOCAP_LABELS:
                                 file_label = IEMOCAP_LABELS[emotion]
-                                if file_label in LABELS:
+                                if file_label in INDEX_LABELS:
                                     file_path = sentence_path.replace(project_path, "")
                                     matching_files.append((file_path, file_label, get_id(file_path), "IEMOCAP", file_path))
                                     
@@ -219,19 +219,19 @@ def get_id(file_path: str) -> str:
 if __name__ == "__main__":
     files = []
 
-    if "ravdess" in DATASETS_TO_INCLUDE:
+    if "ravdess" in INDEX_DB:
         for element in get_from_ravdess():
             files.append(element)
 
-    if "crema_d" in DATASETS_TO_INCLUDE:
+    if "crema_d" in INDEX_DB:
         for element in get_from_crema_d():
             files.append(element)
 
-    if "tess" in DATASETS_TO_INCLUDE:
+    if "tess" in INDEX_DB:
         for element in get_from_tess():
             files.append(element)
 
-    if "iemocap" in DATASETS_TO_INCLUDE:
+    if "iemocap" in INDEX_DB:
         for element in get_from_iemocap():
             files.append(element)
 

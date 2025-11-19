@@ -122,7 +122,6 @@ def list_existing_segments(norm_dir: str, base_sample_id: str) -> List[Tuple[str
 
 def main():
     index_csv   = os.path.join(project_path, "internal_data/index.csv")
-    manifest    = os.path.join(project_path, "internal_data/manifest.csv")
     norm_dir    = os.path.join(project_path, "internal_data/normalized")
     os.makedirs(norm_dir, exist_ok=True)
 
