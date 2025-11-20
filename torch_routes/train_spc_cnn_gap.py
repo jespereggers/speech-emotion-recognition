@@ -1,0 +1,103 @@
+import os
+import json
+import argparse
+from pathlib import Path
+import torch
+import torch.nn as nn
+from torch.utils.data import DataLoader
+
+from torch_routes.dataset_spec_folder import index_specs, SpecFolderDataset
+from torch_routes.models_spec import SpecCNNGAP
+from torch_routes.common.data_utils import stratified_splits, load_labels_df
+from torch_routes.common.train_shared import (
+    set_seed, pick_device, compute_balanced_ce_weight, train_eval_loop
+)
+
+
+def forward_kwargs_fn(batch):
+    return {}
+
+
+def main(
+    specs_dir: str,
+    model_out: str,
+    epochs: int = 20,
+    batch_size: int = 32,
+    lr: float = 1e-3,
+    num_workers: int = 4,
+    metrics_out=None,
+):
+    set_seed(42)
+    spec_dir = os.path.abspath(specs_dir)
+
+    # 1) Manifest filter (only ids present in manifest)
+    project_root = Path(__file__).resolve().parent.parent
+    manifest = load_labels_df(os.path.join(project_root, "internal_data/manifest.csv"))
+    allowed_ids = set(manifest["id"].tolist())
+
+    df = index_specs(Path(spec_dir), allowed_ids=allowed_ids)
+    if df.empty:
+        raise RuntimeError(f"No spectrogram .pt files found in {spec_dir}")
+    labels = sorted(df["label"].unique())
+    label2idx = {l: i for i, l in enumerate(labels)}
+
+    df_splits = stratified_splits(df[["filepath", "label"]], seed=42)
+    train_df, val_df, test_df, _ = df_splits
+
+    train_ds = SpecFolderDataset(train_df, label2idx)
+    val_ds   = SpecFolderDataset(val_df, label2idx)
+    test_ds  = SpecFolderDataset(test_df, label2idx)
+
+    train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True,
+                              num_workers=num_workers, pin_memory=False, persistent_workers=(num_workers > 0))
+    val_loader   = DataLoader(val_ds, batch_size=batch_size, shuffle=False,
+                              num_workers=num_workers, pin_memory=False, persistent_workers=(num_workers > 0))
+    test_loader  = DataLoader(test_ds, batch_size=batch_size, shuffle=False,
+                              num_workers=num_workers, pin_memory=False, persistent_workers=(num_workers > 0))
+
+    # 2) Model
+    device = pick_device()
+    model = SpecCNNGAP(n_classes=len(labels), hidden=128, mlp_hidden=128, dropout=0.35).to(device)
+
+    # 3) Loss / opt
+    y_train_enc = train_df["label"].map(label2idx).to_numpy()
+    class_w = compute_balanced_ce_weight(y_train_enc, len(labels), device)
+    criterion = nn.CrossEntropyLoss(weight=class_w)
+    optimizer = torch.optim.Adam(model.parameters(), lr=lr, weight_decay=1e-4)
+
+    # 4) Train/eval
+    os.makedirs(os.path.dirname(model_out), exist_ok=True)
+    print(f"[INFO] Training spc_cnn_gap on spectrograms in {spec_dir}")
+    metrics = train_eval_loop(
+        model=model,
+        optimizer=optimizer,
+        criterion=criterion,
+        train_loader=train_loader,
+        val_loader=val_loader,
+        test_loader=test_loader,
+        label_names=labels,
+        model_out=model_out,
+        epochs=epochs,
+        device=device,
+        forward_kwargs_fn=forward_kwargs_fn,
+    )
+
+    if metrics_out:
+        os.makedirs(os.path.dirname(metrics_out), exist_ok=True)
+        with open(metrics_out, "w", encoding="utf-8") as f:
+            json.dump(metrics, f, ensure_ascii=False, indent=2)
+
+
+if __name__ == "__main__":
+    root = os.path.abspath(__file__).split("/torch_routes")[0]
+    p = argparse.ArgumentParser()
+    p.add_argument("--specs_dir", "--embeddings-dir", dest="specs_dir", required=True,
+                   help="Folder containing precomputed log-mel spectrograms")
+    p.add_argument("--model_out", default=os.path.join(root, "models/spc_cnn_gap.pth"))
+    p.add_argument("--epochs", type=int, default=20)
+    p.add_argument("--batch_size", type=int, default=32)
+    p.add_argument("--lr", type=float, default=1e-3)
+    p.add_argument("--num_workers", type=int, default=0)
+    p.add_argument("--metrics_out", default=None)
+    args = p.parse_args()
+    main(**vars(args))

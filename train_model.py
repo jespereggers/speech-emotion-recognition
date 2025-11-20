@@ -10,6 +10,7 @@ from tools.storage import save_json
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 MODELS_DIR = PROJECT_ROOT / "models"
+EMB_ROOT = PROJECT_ROOT / "internal_data" / "embeddings"
 
 
 def unique_model_id() -> str:
@@ -30,11 +31,12 @@ def find_artifact(model_id: str) -> Path:
 
 
 def main():
-    if len(sys.argv) < 2:
-        print("Usage: python3 train_model.py <model_name>")
+    if len(sys.argv) < 3:
+        print("Usage: python3 train_model.py <model_name> <embedding_folder>")
         sys.exit(1)
 
     model_name = sys.argv[1]
+    embedding_folder = sys.argv[2]
     script_name = f"train_{model_name}.py"
     script_path = Path("scripts") / script_name
 
@@ -48,11 +50,20 @@ def main():
     metrics_path = MODELS_DIR / f"{model_id}_metrics.json"
 
     print(f"Running training script: {script_name} (model_id={model_id})")
+    emb_path = Path(embedding_folder)
+    if not emb_path.is_absolute():
+        emb_path = EMB_ROOT / emb_path
+    if not emb_path.exists():
+        print(f"Error: embeddings folder not found at {emb_path}")
+        sys.exit(1)
+    # Pass through an explicit num_workers=0 to avoid multiprocessing issues in constrained envs
     subprocess.run(
         [
             "python3", str(script_path),
             "--model-id", model_id,
+            "--embeddings-dir", str(emb_path),
             "--metrics-out", str(metrics_path),
+            "--num-workers", "0",
         ],
         check=True,
     )

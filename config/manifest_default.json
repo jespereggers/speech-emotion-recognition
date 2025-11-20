@@ -1,5 +1,4 @@
 {
     "LABELS": ["angry", "happy", "neutral", "sad", "fearful", "disgust"],
-    "SOURCES": ["tess", "iemocap", "ravdess", "crema_d"],
-    "LABEL_MAX": 5
+    "SOURCES": ["tess", "iemocap", "ravdess", "crema_d"]
 }

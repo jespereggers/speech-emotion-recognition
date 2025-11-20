@@ -101,3 +101,29 @@ class SpecResnetAttn(nn.Module):
         h = self.pool(z)
         return h
 
+
+class SpecCNNGAP(nn.Module):
+    """
+    Simple 2D CNN trunk with global average pooling and MLP head.
+    Intended for fixed-size log-mel spectrogram tensors [B,1,H,W].
+    """
+    def __init__(self, n_classes: int, hidden: int = 128, mlp_hidden: int = 128, dropout: float = 0.3):
+        super().__init__()
+        self.stem = nn.Sequential(
+            nn.Conv2d(1, 32, 3, padding=1), nn.BatchNorm2d(32), nn.ReLU(), nn.MaxPool2d(2),
+            nn.Conv2d(32, hidden, 3, padding=1), nn.BatchNorm2d(hidden), nn.ReLU(), nn.MaxPool2d(2),
+            nn.Conv2d(hidden, hidden, 3, padding=1), nn.BatchNorm2d(hidden), nn.ReLU(),
+        )
+        self.dropout = nn.Dropout(dropout)
+        self.gap = nn.AdaptiveAvgPool2d(1)
+        self.fc1 = nn.Linear(hidden, mlp_hidden)
+        self.fc2 = nn.Linear(mlp_hidden, n_classes)
+
+    def forward(self, x):
+        z = self.stem(x)
+        z = self.dropout(z)
+        pooled = self.gap(z).flatten(1)  # [B, hidden]
+        h = F.relu(self.fc1(pooled))
+        h = self.dropout(h)
+        logits = self.fc2(h)
+        return logits

@@ -121,3 +121,30 @@ class W2VTemporalCNNAttnMasked(nn.Module):
         x = self.pool(x, mask)
         x = self.fc(x)
         return x
+
+
+class Temp1DCNNGAP(nn.Module):
+    """
+    Temporal 1D CNN with global average pooling and MLP classifier head.
+    Designed for precomputed wav2vec/Hubert embeddings without masks.
+    """
+    def __init__(self, in_channels=768, hidden=256, mlp_hidden=128, n_classes=4, dropout=0.2):
+        super().__init__()
+        self.conv1 = nn.Conv1d(in_channels, hidden, kernel_size=5, padding=2)
+        self.bn1   = nn.BatchNorm1d(hidden)
+        self.conv2 = nn.Conv1d(hidden, hidden, kernel_size=5, padding=2)
+        self.bn2   = nn.BatchNorm1d(hidden)
+        self.dropout = nn.Dropout(dropout)
+        self.gap = nn.AdaptiveAvgPool1d(1)
+        self.fc1 = nn.Linear(hidden, mlp_hidden)
+        self.fc2 = nn.Linear(mlp_hidden, n_classes)
+
+    def forward(self, x, mask=None):
+        x = F.relu(self.bn1(self.conv1(x)))
+        x = F.relu(self.bn2(self.conv2(x)))
+        x = self.dropout(x)
+        z = self.gap(x).squeeze(-1)  # [B, hidden]
+        z = F.relu(self.fc1(z))
+        z = self.dropout(z)
+        logits = self.fc2(z)
+        return logits
