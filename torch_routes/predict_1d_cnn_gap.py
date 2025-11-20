@@ -33,9 +33,14 @@ def load_default_labels() -> list[str]:
 
 
 def run(model_id: str, wav_path: str, last_n: int = 4, device: str = "auto") -> dict:
-    model_path = Path("models") / f"{model_id}.pth"
-    if not model_path.exists():
-        raise FileNotFoundError(f"Model not found: {model_path}")
+    model_dir = Path("models") / model_id
+    candidate_paths = [
+        model_dir / "model.pth",
+        Path("models") / f"{model_id}.pth",
+    ]
+    model_path = next((p for p in candidate_paths if p.exists()), None)
+    if model_path is None:
+        raise FileNotFoundError(f"Model not found in: {candidate_paths}")
 
     if device == "auto":
         if torch.cuda.is_available():
