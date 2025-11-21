@@ -74,7 +74,7 @@ def main():
     for mid in models:
         acc = load_accuracy(mid)
         if acc is None:
-            print(f"[WARN] Skipping {mid}: no benchmarks accuracy in meta.json (run bench_model.py and add_model_acc.py first)")
+            print(f"[WARN] Skipping {mid}: no benchmarks accuracy in meta.json (run bench.py first)")
             continue
         accuracies[mid] = acc
         valid_models.append(mid)

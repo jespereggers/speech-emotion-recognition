@@ -1,11 +1,15 @@
 import sys
 import json
+import os
 from pathlib import Path
 
-import numpy as np
+import math
 import torch
 import torchaudio
-import librosa
+
+# avoid numba cache issues in restricted environments
+os.environ.setdefault("NUMBA_DISABLE_JIT", "1")
+os.environ.setdefault("NUMBA_CACHE_DIR", str(Path.home() / ".cache" / "numba"))
 
 from torch_routes.models_spec import SpecCNNGAP
 
@@ -20,27 +24,55 @@ def load_default_labels() -> list[str]:
     return []
 
 
-def _load_audio(path: str, target_sr: int) -> np.ndarray:
+def _load_audio(path: str, target_sr: int) -> torch.Tensor:
     y, sr = torchaudio.load(path)
     if y.dim() == 2 and y.size(0) > 1:
         y = y.mean(dim=0, keepdim=True)
-    wav = y.squeeze(0).contiguous().numpy()
     if sr != target_sr:
-        wav = librosa.resample(wav, orig_sr=sr, target_sr=target_sr, res_type="kaiser_best")
-    if wav.size > 0:
+        y = torchaudio.functional.resample(y, sr, target_sr)
+    wav = y.squeeze(0).contiguous()
+    if wav.numel() > 0:
         wav = wav - wav.mean()
-        wav = np.clip(wav, -1.0, 1.0)
-    return wav.astype(np.float32)
+        wav = torch.clamp(wav, -1.0, 1.0)
+    return wav
 
 
-def _mel_spec(wav: np.ndarray, sr: int, n_mels: int = 64, n_fft: int = 400, hop_length: int = 160) -> np.ndarray:
-    S = librosa.feature.melspectrogram(y=wav, sr=sr, n_fft=n_fft, hop_length=hop_length, n_mels=n_mels, power=2.0)
-    S_db = librosa.power_to_db(S, ref=np.max).astype(np.float32)
-    # per-spec min-max normalize to 0..1
-    s_min, s_max = float(S_db.min()), float(S_db.max())
-    if s_max > s_min:
-        S_db = (S_db - s_min) / (s_max - s_min)
-    return S_db
+def _target_width(sr: int, segment_seconds: float, n_fft: int, hop_length: int) -> int:
+    samples = max(1, int(sr * segment_seconds))
+    if samples <= n_fft:
+        return 1
+    return 1 + math.floor((samples - n_fft) / hop_length)
+
+
+def _mel_spec(
+    wav: torch.Tensor,
+    sr: int,
+    n_mels: int,
+    n_fft: int,
+    hop_length: int,
+    normalize: bool,
+    target_w: int,
+    pad_mode: str,
+) -> torch.Tensor:
+    mel = torchaudio.transforms.MelSpectrogram(
+        sample_rate=sr, n_fft=n_fft, hop_length=hop_length, n_mels=n_mels, power=2.0
+    )(wav.unsqueeze(0))  # [1, H, W]
+    mel = mel + 1e-10  # avoid log(0)
+    ref = mel.max()
+    mel_db = 10.0 * torch.log10(mel / ref)
+    mel_db = mel_db.squeeze(0)  # [H, W]
+    if mel_db.shape[1] > target_w:
+        mel_db = mel_db[:, :target_w]
+    elif mel_db.shape[1] < target_w:
+        fill_val = mel_db.min() if pad_mode == "min_fill" else 0.0
+        pad = torch.full((mel_db.shape[0], target_w - mel_db.shape[1]), fill_val, device=mel_db.device)
+        mel_db = torch.cat([mel_db, pad], dim=1)
+
+    if normalize:
+        m_min, m_max = mel_db.min(), mel_db.max()
+        if (m_max - m_min) > 0:
+            mel_db = (mel_db - m_min) / (m_max - m_min)
+    return mel_db
 
 
 def run(model_id: str, wav_path: str, device: str = "auto") -> dict:
@@ -68,10 +100,29 @@ def run(model_id: str, wav_path: str, device: str = "auto") -> dict:
     model.load_state_dict(checkpoint["model_state_dict"])
     model.eval()
 
-    sr = 16000
-    wav = _load_audio(wav_path, sr)
-    spec = _mel_spec(wav, sr=sr)  # [H, W]
-    tensor = torch.from_numpy(spec).unsqueeze(0).unsqueeze(0).to(device)  # [1,1,H,W]
+    encoder_cfg = checkpoint.get("encoder_config", {})
+    sr = int(encoder_cfg.get("sample_rate", 16000))
+    n_fft = int(encoder_cfg.get("n_fft", 400))
+    hop_length = int(encoder_cfg.get("hop_length", 160))
+    n_mels = int(encoder_cfg.get("n_mels", 64))
+    seg_sec = float(encoder_cfg.get("segment_seconds", 3.0))
+    pad_mode = str(encoder_cfg.get("pad_mode", "min_fill"))
+    normalize = bool(encoder_cfg.get("normalize_per_spec", False))
+
+    target_w = _target_width(sr, seg_sec, n_fft, hop_length)
+
+    wav = _load_audio(wav_path, sr).to(device)
+    spec = _mel_spec(
+        wav,
+        sr=sr,
+        n_mels=n_mels,
+        n_fft=n_fft,
+        hop_length=hop_length,
+        normalize=normalize,
+        target_w=target_w,
+        pad_mode=pad_mode,
+    )  # [H, W]
+    tensor = spec.unsqueeze(0).unsqueeze(0)  # [1,1,H,W]
 
     with torch.no_grad():
         logits = model(tensor)

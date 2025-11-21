@@ -19,7 +19,7 @@ def load_labels() -> list[str]:
     return []
 
 
-def load_cm(model_id: str) -> dict:
+def load_confusion(model_id: str) -> dict:
     meta_path = MODELS_DIR / model_id / "meta.json"
     if not meta_path.exists():
         raise FileNotFoundError(f"meta.json not found for model {model_id}")
@@ -31,7 +31,7 @@ def load_cm(model_id: str) -> dict:
     return cm
 
 
-def plot_confusion(cm: dict, labels: list[str], save_path: Path):
+def plot_confusion(cm: dict, labels: list[str], out_path: Path):
     mat = np.array([[cm.get(t, {}).get(p, 0) for p in labels] for t in labels], dtype=float)
     row_sums = mat.sum(axis=1, keepdims=True)
     mat_pct = np.divide(mat, row_sums, out=np.zeros_like(mat), where=row_sums != 0)
@@ -65,27 +65,23 @@ def plot_confusion(cm: dict, labels: list[str], save_path: Path):
     ax.tick_params(which="minor", bottom=False, left=False)
 
     plt.tight_layout()
-    save_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(save_path, bbox_inches="tight")
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out_path, bbox_inches="tight")
     plt.close(fig)
 
 
-def add_conf_matrix(model_id: str):
-    cm = load_cm(model_id)
+def main():
+    parser = argparse.ArgumentParser(description="Create confusion matrix plot for a single model.")
+    parser.add_argument("model_id")
+    args = parser.parse_args()
+
+    cm = load_confusion(args.model_id)
     labels = load_labels()
     if not labels:
         labels = sorted(cm.keys())
-    out_path = MODELS_DIR / model_id / "confusion_plot.png"
+    out_path = MODELS_DIR / args.model_id / "confusion_plot.png"
     plot_confusion(cm, labels, out_path)
     print(f"Wrote {out_path}")
-    return out_path
-
-
-def main():
-    parser = argparse.ArgumentParser(description="Add confusion matrix plot for a single model (using meta.json benchmarks).")
-    parser.add_argument("model_id")
-    args = parser.parse_args()
-    add_conf_matrix(args.model_id)
 
 
 if __name__ == "__main__":

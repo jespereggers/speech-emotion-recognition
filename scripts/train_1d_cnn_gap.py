@@ -15,10 +15,11 @@ def main():
     parser.add_argument("--model-id", required=True)
     parser.add_argument("--embeddings-dir", required=True)
     parser.add_argument("--metrics-out", default=None)
+    parser.add_argument("--model-out", default=None)
     parser.add_argument("--num-workers", default="0")
     args = parser.parse_args()
 
-    model_out = f"models/{args.model_id}.pth"
+    model_out = args.model_out or f"models/{args.model_id}.pth"
 
     cmd = [
         "python3", "-m", "torch_routes.train_1d_cnn_gap",

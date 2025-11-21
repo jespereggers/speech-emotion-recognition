@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import json
+import shutil
 import subprocess
 import sys
 import uuid
@@ -11,32 +12,21 @@ from tools.storage import save_json
 PROJECT_ROOT = Path(__file__).resolve().parent
 MODELS_DIR = PROJECT_ROOT / "models"
 EMB_ROOT = PROJECT_ROOT / "internal_data" / "embeddings"
+INTERNAL_DATA = PROJECT_ROOT / "internal_data"
 
 
 def unique_model_id() -> str:
     return uuid.uuid4().hex[:12]
 
 
-def find_artifact(model_id: str) -> Path:
-    pattern = f"{model_id}.*"
-    matches = list(MODELS_DIR.glob(pattern))
-    if not matches:
-        raise FileNotFoundError(
-            f"No artifact named {pattern} was written to {MODELS_DIR}. "
-            "Ensure the training script uses TRAIN_MODEL_ID for its output filename."
-        )
-    if len(matches) > 1:
-        print(f"Warning: multiple artifacts match {pattern}; selecting the first.")
-    return matches[0]
-
-
 def main():
     if len(sys.argv) < 3:
-        print("Usage: python3 train_model.py <model_name> <embedding_folder>")
+        print("Usage: python3 train_model.py <model_name> <embedding_folder> [model_id]")
         sys.exit(1)
 
     model_name = sys.argv[1]
     embedding_folder = sys.argv[2]
+    custom_model_id = sys.argv[3] if len(sys.argv) > 3 else None
     script_name = f"train_{model_name}.py"
     script_path = Path("scripts") / script_name
 
@@ -45,9 +35,11 @@ def main():
         sys.exit(1)
 
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
-    model_id = unique_model_id()
-
-    metrics_path = MODELS_DIR / f"{model_id}_metrics.json"
+    model_id = custom_model_id or unique_model_id()
+    model_dir = MODELS_DIR / model_id
+    model_dir.mkdir(parents=True, exist_ok=True)
+    model_out = model_dir / "model.pth"
+    metrics_path = model_dir / "metrics.json"
 
     print(f"Running training script: {script_name} (model_id={model_id})")
     emb_path = Path(embedding_folder)
@@ -63,13 +55,13 @@ def main():
             "--model-id", model_id,
             "--embeddings-dir", str(emb_path),
             "--metrics-out", str(metrics_path),
+            "--model-out", str(model_out),
             "--num-workers", "0",
         ],
         check=True,
     )
 
-    artifact_path = find_artifact(model_id)
-    rel_artifact = artifact_path.relative_to(PROJECT_ROOT)
+    rel_artifact = model_out.relative_to(PROJECT_ROOT)
     print(f"Stored trained model at {rel_artifact}")
 
     training_meta = gen_meta()
@@ -80,15 +72,36 @@ def main():
         metrics_path.unlink()
     else:
         print(f"Warning: metrics file {metrics_path.relative_to(PROJECT_ROOT)} not found.")
+
+    # load encoder config + name
+    encoder_cfg = {}
+    cfg_path = emb_path / "config.json"
+    if cfg_path.exists():
+        try:
+            with cfg_path.open("r", encoding="utf-8") as f:
+                encoder_cfg = json.load(f)
+        except Exception as e:
+            print(f"Warning: failed to read encoder config at {cfg_path}: {e}")
+    encoder_name = emb_path.name
+
+    # copy manifest/bench for traceability
+    for fname in ["manifest.csv", "bench.csv"]:
+        src = INTERNAL_DATA / fname
+        if src.exists():
+            shutil.copy2(src, model_dir / fname)
+
     meta = {
         "model_id": model_id,
         "model_name": model_name,
         "artifact": str(rel_artifact),
+        "artifact_dir": str(model_dir.relative_to(PROJECT_ROOT)),
         "script": str(script_path),
+        "encoder_name": encoder_name,
+        "encoder_config": encoder_cfg,
         "training": training_meta,
         "training_metrics": training_metrics,
     }
-    meta_path = MODELS_DIR / f"{model_id}.json"
+    meta_path = model_dir / "meta.json"
     save_json(meta, meta_path.relative_to(PROJECT_ROOT))
     print(f"Wrote metadata to {meta_path.relative_to(PROJECT_ROOT)}")
 
