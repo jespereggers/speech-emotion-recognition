@@ -69,8 +69,11 @@ def build_manifest():
 
     # First pass: collect candidates after label/source filters
     candidates = []
+
+    x = 0
+
     for wav_path in sorted(NORMALIZED_DIR.glob("*.wav")):
-        name = wav_path.name        # e.g. "1ark4e3j.wav" or "1ark4e3j_1.wav"
+        name = wav_path.name  # e.g. "1ark4e3j.wav" or "1ark4e3j_1.wav"
         stem = wav_path.stem
 
         # Support both unsegmented ids and segmented ids (id_suffix)
@@ -86,7 +89,7 @@ def build_manifest():
         base_info = id_map[base_id]
 
         label = base_info["label"]
-        dataset = base_info["dataset"].lower()
+        dataset = base_info["dataset"].lower().replace("-", "_")
 
         # FILTER 1: allowed labels
         if config["LABELS"] and label not in config["LABELS"]:
@@ -96,7 +99,11 @@ def build_manifest():
         if config["SOURCES"] and dataset not in config["SOURCES"]:
             continue
 
+        x += 1
+
         candidates.append((wav_path, base_id, label, base_info, segment_idx))
+    print(1, x)
+    print(2, len(candidates))
 
     # Partition into bench (10%) and remaining
     keep_candidates = []

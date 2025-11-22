@@ -83,6 +83,7 @@ def main():
         except Exception as e:
             print(f"Warning: failed to read encoder config at {cfg_path}: {e}")
     encoder_name = emb_path.name
+    embeddings_dir = str(emb_path.relative_to(PROJECT_ROOT))
 
     # copy manifest/bench for traceability
     for fname in ["manifest.csv", "bench.csv"]:
@@ -98,6 +99,7 @@ def main():
         "script": str(script_path),
         "encoder_name": encoder_name,
         "encoder_config": encoder_cfg,
+        "embeddings_dir": embeddings_dir,
         "training": training_meta,
         "training_metrics": training_metrics,
     }

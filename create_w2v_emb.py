@@ -1,7 +1,7 @@
 import argparse
 import json
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 import pandas as pd
 import soundfile as sf
@@ -53,7 +53,7 @@ def to_mono_resampled(path: str, target_sr: int) -> torch.Tensor:
     return wav
 
 
-def trim_audio(wav: torch.Tensor, sr: int, trim_s: float | None) -> torch.Tensor:
+def trim_audio(wav: torch.Tensor, sr: int, trim_s: Optional[float]) -> torch.Tensor:
     if trim_s is None:
         return wav
     max_len = int(sr * trim_s)
@@ -62,7 +62,7 @@ def trim_audio(wav: torch.Tensor, sr: int, trim_s: float | None) -> torch.Tensor
     return wav[:max_len]
 
 
-def segment_audio(wav: torch.Tensor, sr: int, seg_s: float | None, hop_s: float | None) -> List[torch.Tensor]:
+def segment_audio(wav: torch.Tensor, sr: int, seg_s: Optional[float], hop_s: Optional[float]) -> List[torch.Tensor]:
     if not seg_s or seg_s <= 0:
         return [wav]
     hop = hop_s if hop_s and hop_s > 0 else seg_s
