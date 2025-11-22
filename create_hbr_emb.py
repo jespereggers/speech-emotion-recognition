@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 from typing import Any, Dict, List
 
+import os
 import pandas as pd
 import soundfile as sf
 import torch
@@ -64,6 +65,14 @@ def load_index() -> pd.DataFrame:
     return df
 
 
+def resolve_path(p: str) -> Path:
+    if os.path.isabs(p):
+        if Path(p).exists():
+            return Path(p)
+        return PROJECT_ROOT / p.lstrip("/")
+    return PROJECT_ROOT / p
+
+
 def to_mono_resampled(path: str, target_sr: int) -> torch.Tensor:
     y, sr = sf.read(path, dtype="float32", always_2d=False)
     if y.ndim == 2:
@@ -77,7 +86,7 @@ def to_mono_resampled(path: str, target_sr: int) -> torch.Tensor:
     return wav
 
 
-def trim_audio(wav: torch.Tensor, sr: int, trim_s: float | None) -> torch.Tensor:
+def trim_audio(wav: torch.Tensor, sr: int, trim_s: Optional[float]) -> torch.Tensor:
     if trim_s is None:
         return wav
     max_len = int(sr * trim_s)
@@ -86,7 +95,7 @@ def trim_audio(wav: torch.Tensor, sr: int, trim_s: float | None) -> torch.Tensor
     return wav[:max_len]
 
 
-def segment_audio(wav: torch.Tensor, sr: int, seg_s: float | None, hop_s: float | None) -> List[torch.Tensor]:
+def segment_audio(wav: torch.Tensor, sr: int, seg_s: Optional[float], hop_s: Optional[float]) -> List[torch.Tensor]:
     if not seg_s or seg_s <= 0:
         return [wav]
     hop = hop_s if hop_s and hop_s > 0 else seg_s
@@ -129,19 +138,24 @@ def create_embeddings(out_dir: Path) -> None:
 
     total_written = 0
     total_skipped = 0
+    total_missing = 0
     total_rows = len(df)
     print(f"[INFO] Creating HuBERT embeddings → {out_dir}")
     print(f"[INFO] Config: sample_rate={target_sr}, last_n={last_n}, trim={trim_s}, segmentate={do_segment}, "
           f"segment_seconds={seg_s}, segment_hop_seconds={hop_s}")
 
     for idx, row in df.iterrows():
-        wav_path = row["filepath"]
+        wav_path = resolve_path(str(row["filepath"]))
+        if not wav_path.exists():
+            total_missing += 1
+            print(f"[WARN] Missing audio, skipping: {wav_path}")
+            continue
         label = row.get("label", "")
-        base_id = row.get("id") or Path(wav_path).stem
+        base_id = row.get("id") or wav_path.stem
         dataset = row.get("dataset", "")
         origin = row.get("origin", "")
 
-        wav = to_mono_resampled(wav_path, target_sr)
+        wav = to_mono_resampled(str(wav_path), target_sr)
         wav = trim_audio(wav, target_sr, trim_s)
         if wav.numel() < MIN_SAMPLES:
             pad = torch.zeros(MIN_SAMPLES - wav.numel(), dtype=wav.dtype)
@@ -176,7 +190,7 @@ def create_embeddings(out_dir: Path) -> None:
                   f"(written={total_written}, skipped_existing={total_skipped})")
 
     print(f"[DONE] Saved {total_written} new HuBERT embeddings to {out_dir} "
-          f"(skipped_existing={total_skipped})")
+          f"(skipped_existing={total_skipped}, missing_audio={total_missing})")
 
 
 def parse_args():

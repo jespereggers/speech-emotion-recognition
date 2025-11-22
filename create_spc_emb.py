@@ -6,6 +6,7 @@ import shutil
 from pathlib import Path
 from typing import Dict, Any
 
+import os
 import librosa
 import numpy as np
 import pandas as pd
@@ -44,6 +45,14 @@ def load_index() -> pd.DataFrame:
     if "filepath" not in df.columns:
         df = df.rename(columns={df.columns[0]: "filepath"})
     return df
+
+
+def resolve_path(p: str) -> Path:
+    if os.path.isabs(p):
+        if Path(p).exists():
+            return Path(p)
+        return PROJECT_ROOT / p.lstrip("/")
+    return PROJECT_ROOT / p
 
 
 def to_mono_resampled(path: str, target_sr: int) -> np.ndarray:
@@ -114,14 +123,19 @@ def create_embeddings(out_dir: Path) -> None:
     hop_s = float(cfg.get("segment_hop_seconds", seg_s))
 
     total_written = 0
+    total_missing = 0
     for _, row in df.iterrows():
-        wav_path = row["filepath"]
+        wav_path = resolve_path(str(row["filepath"]))
+        if not wav_path.exists():
+            total_missing += 1
+            print(f"[WARN] Missing audio, skipping: {wav_path}")
+            continue
         label = row.get("label", "")
-        base_id = row.get("id") or Path(wav_path).stem
+        base_id = row.get("id") or wav_path.stem
         dataset = row.get("dataset", "")
         origin = row.get("origin", "")
 
-        wav = to_mono_resampled(wav_path, target_sr)
+        wav = to_mono_resampled(str(wav_path), target_sr)
         segments = segment_audio(wav, target_sr, seg_s, hop_s)
 
         mel_list = []
@@ -153,7 +167,7 @@ def create_embeddings(out_dir: Path) -> None:
             )
             total_written += 1
 
-    print(f"Saved {total_written} new spectrogram tensors to {out_dir}")
+    print(f"Saved {total_written} new spectrogram tensors to {out_dir} (missing_audio={total_missing})")
 
 
 def parse_args():
