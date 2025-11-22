@@ -1,11 +1,12 @@
 import os
 import csv
 import re
+import glob
+import subprocess
+from typing import List, Tuple
 
 from config import INDEX_LABELS
-
 from config import INDEX_DB
-
 from tools.main import sha256_base62
 
 
@@ -54,6 +55,63 @@ IEMOCAP_LABELS = {
 
 
 project_path = os.path.abspath(__file__).split("/" + os.path.basename(__file__))[0]
+
+TARGET_SR = 16000          # Hz, must match normalization
+MAX_DURATION = 15          # Maximum duration in seconds
+
+# ---------------------------------------------------------
+# Normalization helpers
+# ---------------------------------------------------------
+def normalize_wav(input_path: str, output_path: str, max_duration: int) -> str:
+    """
+    Normalize a WAV file to 16 kHz mono with normalized volume (and trim to max_duration) using ffmpeg.
+    Returns absolute path to the normalized WAV.
+    """
+    if os.path.exists(os.path.abspath(output_path)):
+        return os.path.abspath(output_path)
+
+    if not os.path.exists(input_path):
+        raise FileNotFoundError(f"File not found: {input_path}")
+
+    afilter = (
+        "loudnorm=I=-23:TP=-1.5:LRA=11:dual_mono=true,"
+        "highpass=f=50,lowpass=f=8000,"
+        "silenceremove=start_periods=1:start_duration=0.2:start_threshold=-50dB:"
+        "stop_periods=1:stop_duration=0.2:stop_threshold=-50dB"
+    )
+
+    import imageio_ffmpeg
+    ffmpeg_path = imageio_ffmpeg.get_ffmpeg_exe()
+
+    cmd = [
+        ffmpeg_path, "-hide_banner", "-loglevel", "error", "-y",
+        "-i", input_path,
+        "-t", str(max_duration), # Trim to maximum duration (e.g., 15s)
+        "-ac", "1",             # mono
+        "-ar", str(TARGET_SR),  # 16 kHz
+        "-af", afilter,
+        "-c:a", "pcm_s16le",    # 16-bit PCM
+        output_path
+    ]
+
+    subprocess.run(cmd, check=True)
+    return os.path.abspath(output_path)
+
+
+def list_existing_normalized_files(norm_dir: str, base_sample_id: str) -> List[Tuple[str, str]]:
+    """
+    Return existing normalized file (abs_path, id) matching <base_sample_id>.wav in norm_dir.
+    """
+    pattern = os.path.join(norm_dir, f"{base_sample_id}.wav")
+    paths = glob.glob(pattern)
+    out = []
+    if paths:
+        p = paths[0]
+        fname = os.path.basename(p)
+        if fname.lower().endswith(".wav"):
+            file_id = os.path.splitext(fname)[0]  # equals base_sample_id
+            out.append((os.path.abspath(p), file_id))
+    return out
 
 
 def get_from_ravdess():
@@ -235,13 +293,61 @@ if __name__ == "__main__":
         for element in get_from_iemocap():
             files.append(element)
 
-    # Write to CSV
+    # Normalize audio and write to CSV
     out_csv = os.path.join(project_path, "internal_data", "index.csv")
     os.makedirs(os.path.dirname(out_csv), exist_ok=True)
 
-    with open(out_csv, mode="w", newline="") as f:
+    norm_dir = os.path.join(project_path, "internal_data", "normalized")
+    os.makedirs(norm_dir, exist_ok=True)
+
+    normalized_rows = []
+    skipped_missing = 0
+    failed_normalize = 0
+
+    for i, (rel_path, label, file_id, dataset, origin) in enumerate(files, start=1):
+        abs_input = os.path.join(project_path, rel_path.lstrip("/"))
+        if not os.path.exists(abs_input):
+            skipped_missing += 1
+            continue
+
+        base_sample_id = file_id if file_id else os.path.splitext(os.path.basename(rel_path))[0]
+        norm_output_path = os.path.join(norm_dir, f"{base_sample_id}.wav")
+
+        try:
+            existing = list_existing_normalized_files(norm_dir, base_sample_id)
+            if existing:
+                abs_norm, norm_id = existing[0]
+            else:
+                abs_norm = normalize_wav(abs_input, norm_output_path, MAX_DURATION)
+                norm_id = base_sample_id
+        except Exception as e:
+            failed_normalize += 1
+            print(f"[WARN] Normalize failed for {rel_path}: {e}")
+            continue
+
+        file_rel = abs_norm.replace(project_path, "")
+        if not file_rel.startswith("/"):
+            file_rel = "/" + file_rel
+        normalized_rows.append([
+            file_rel.replace("\\", "/"),
+            label,
+            norm_id,
+            dataset,
+            origin
+        ])
+
+        if i % 50 == 0 or i == 1 or i == len(files):
+            print(f"[{i}/{len(files)}] normalized -> {file_rel}")
+
+    if not normalized_rows:
+        raise SystemExit("[ERROR] No normalized files produced; index.csv not written.")
+
+    with open(out_csv, mode="w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
         writer.writerow(["filepath", "label", "id", "dataset", "origin"])
-        writer.writerows(files)
+        writer.writerows(normalized_rows)
 
-    print(f"Success: created index with {len(files)} entries.")
+    print(
+        f"Success: created index with {len(normalized_rows)} entries "
+        f"(skipped_missing={skipped_missing}, failed_normalize={failed_normalize})."
+    )

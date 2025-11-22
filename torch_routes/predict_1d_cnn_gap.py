@@ -2,23 +2,8 @@ import sys
 import json
 from pathlib import Path
 import torch
-import torchaudio
 
 from torch_routes.models_w2v import Temp1DCNNGAP
-from torch_routes.wav2vec_encoder import Wav2VecEncoder
-
-
-def _load_audio(path: str, target_sr: int) -> torch.Tensor:
-    wav, sr = torchaudio.load(path)
-    if wav.dim() == 2 and wav.size(0) > 1:
-        wav = wav.mean(dim=0, keepdim=True)
-    if sr != target_sr:
-        wav = torchaudio.functional.resample(wav.squeeze(0), sr, target_sr).unsqueeze(0)
-    wav = wav.squeeze(0).contiguous()
-    if wav.numel() > 0:
-        wav = wav - wav.mean()
-        wav = torch.clamp(wav, -1.0, 1.0)
-    return wav
 
 
 def load_default_labels() -> list[str]:
@@ -32,7 +17,7 @@ def load_default_labels() -> list[str]:
     return []
 
 
-def run(model_id: str, wav_path: str, last_n: int = 4, device: str = "auto") -> dict:
+def run(model_id: str, emb_path: str, device: str = "auto") -> dict:
     model_dir = Path("models") / model_id
     candidate_paths = [
         model_dir / "model.pth",
@@ -60,18 +45,15 @@ def run(model_id: str, wav_path: str, last_n: int = 4, device: str = "auto") -> 
     model.load_state_dict(checkpoint["model_state_dict"])
     model.eval()
 
-    # encoder
-    encoder = Wav2VecEncoder(device=device, last_n=last_n)
-
-    # audio -> embeddings
-    wav = _load_audio(wav_path, encoder.sample_rate).to(device)
-    MIN_SAMPLES = 400
-    if wav.numel() < MIN_SAMPLES:
-        pad = torch.zeros(MIN_SAMPLES - wav.numel(), dtype=wav.dtype, device=wav.device)
-        wav = torch.cat([wav, pad], dim=0)
+    emb_file = Path(emb_path)
+    if not emb_file.exists():
+        raise FileNotFoundError(f"Embedding file not found: {emb_path}")
+    blob = torch.load(emb_file, map_location="cpu")
+    emb = blob.get("emb")
+    if emb is None:
+        raise ValueError(f"'emb' not found in {emb_file}")
 
     with torch.no_grad():
-        emb = encoder.extract(wav)  # [C, T] on CPU
         X = emb.unsqueeze(0).to(device)  # [1, C, T]
         logits = model(X)
         probs = torch.softmax(logits, dim=1).squeeze(0).cpu().numpy()
@@ -80,7 +62,6 @@ def run(model_id: str, wav_path: str, last_n: int = 4, device: str = "auto") -> 
     out = {lbl: 0.0 for lbl in base_labels}
     for lbl, p in zip(label_names, probs):
         out[lbl] = float(p)
-    # renorm in case LABELS contains fewer/more classes
     s = sum(out.values())
     if s > 0:
         for k in out:
@@ -90,14 +71,11 @@ def run(model_id: str, wav_path: str, last_n: int = 4, device: str = "auto") -> 
 
 def main():
     if len(sys.argv) != 3:
-        print("Usage: python3 predict_1d_cnn_gap.py <model_id> <path/to/audio.wav>")
+        print("Usage: python3 predict_1d_cnn_gap.py <model_id> <path/to/embedding.pt>")
         sys.exit(1)
     model_id = sys.argv[1]
-    wav_path = sys.argv[2]
-    if not Path(wav_path).exists():
-        print(f"File not found: {wav_path}")
-        sys.exit(1)
-    result = run(model_id, wav_path)
+    emb_path = sys.argv[2]
+    result = run(model_id, emb_path)
     print(result)
 
 

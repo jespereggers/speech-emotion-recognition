@@ -3,11 +3,8 @@ import csv
 import importlib
 import json
 import os
+import re
 from pathlib import Path
-
-import torch
-
-from torch_routes.models_spec import SpecCNNGAP
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 MODELS_DIR = PROJECT_ROOT / "models"
@@ -41,67 +38,26 @@ def resolve_predict_fn(model_name: str):
     return mod.run
 
 
-def _load_checkpoint(model_id: str, device: torch.device):
-    model_path = MODELS_DIR / model_id / "model.pth"
-    if not model_path.exists():
-        model_path = MODELS_DIR / f"{model_id}.pth"
-    if not model_path.exists():
-        raise FileNotFoundError(f"model checkpoint not found for id {model_id}")
-    checkpoint = torch.load(model_path, map_location=device)
-    return checkpoint, model_path
-
-
-def bench_spc(model_id: str, bench_rows: list[dict], embeddings_dir: Path) -> dict:
+def resolve_embedding_path(base_id: str, emb_dir: Path, last_n: int | None) -> list[Path]:
     """
-    Run benchmarking for spectrogram-based CNN using precomputed specs (.pt) in embeddings_dir.
-    Aggregates predictions across all segments per utterance by mean-probability.
+    Return embedding/spec paths whose base id matches bench id exactly.
+    Accepts segment suffixes (_segX) and optional _ln{last_n}.
     """
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    checkpoint, _ = _load_checkpoint(model_id, device)
-    label_names = checkpoint.get("label_names") or sorted({row["label"] for row in bench_rows})
-    model = SpecCNNGAP(n_classes=len(label_names), hidden=128, mlp_hidden=128, dropout=0.35).to(device)
-    model.load_state_dict(checkpoint["model_state_dict"])
-    model.eval()
+    def base_of(path: Path) -> str:
+        stem = path.stem
+        stem = re.sub(r"_ln\d+$", "", stem)
+        stem = re.sub(r"_seg\d+$", "", stem)
+        return stem
 
-    results: dict[str, dict] = {}
-    for row in bench_rows:
-        base_id = row["id"]
-        seg_files = sorted(embeddings_dir.glob(f"{base_id}*.pt"))
-        if not seg_files:
-            results[base_id] = {"error": f"no spectrograms found for id {base_id} in {embeddings_dir}"}
+    candidates = sorted(emb_dir.glob(f"{base_id}*.pt"))
+    matched = []
+    for p in candidates:
+        if base_of(p) != base_id:
             continue
-
-        seg_probs = []
-        try:
-            with torch.no_grad():
-                for fp in seg_files:
-                    blob = torch.load(fp, map_location=device)
-                    spec = blob.get("spec")
-                    if spec is None:
-                        raise RuntimeError(f"{fp.name} missing 'spec'")
-                    if spec.dim() == 2:
-                        spec = spec.unsqueeze(0)
-                    tensor = spec.unsqueeze(0).to(device)  # [1,1,H,W]
-                    logits = model(tensor)
-                    probs = torch.softmax(logits, dim=1).squeeze(0).cpu()
-                    seg_probs.append(probs)
-        except Exception as e:
-            results[base_id] = {"error": repr(e)}
+        if last_n is not None and not p.stem.endswith(f"_ln{last_n}") and re.search(r"_ln\d+$", p.stem):
             continue
-
-        if not seg_probs:
-            results[base_id] = {"error": f"no usable spectrograms for id {base_id}"}
-            continue
-
-        mean_probs = torch.stack(seg_probs, dim=0).mean(dim=0)
-        out = {lbl: float(p) for lbl, p in zip(label_names, mean_probs.tolist())}
-        # normalize in case of numerical drift
-        s = sum(out.values())
-        if s > 0:
-            for k in out:
-                out[k] = out[k] / s
-        results[base_id] = out
-    return results
+        matched.append(p)
+    return matched
 
 
 def bench(model_id: str):
@@ -111,31 +67,77 @@ def bench(model_id: str):
         raise ValueError("model_name missing in meta.json")
 
     bench_rows = load_bench_rows(model_id)
-    labels = sorted({row["label"] for row in bench_rows})
-    if model_name == "spc_cnn_gap":
-        emb_dir = meta.get("embeddings_dir")
-        if not emb_dir and meta.get("encoder_name"):
-            emb_dir = f"internal_data/embeddings/{meta['encoder_name']}"
-        if not emb_dir:
-            raise ValueError("embeddings_dir missing in meta.json for spectrogram model")
-        emb_path = (PROJECT_ROOT / emb_dir).resolve()
-        if not emb_path.exists():
-            raise FileNotFoundError(f"Embeddings folder not found: {emb_path}")
-        results = bench_spc(model_id, bench_rows, emb_path)
-    else:
-        predict_fn = resolve_predict_fn(model_name)
-        results = {}
-        for row in bench_rows:
-            wav_path = row["filepath"]
-            file_id = row["id"]
+    bench_ids = {row["id"]: row["label"] for row in bench_rows}
+    labels = sorted(set(bench_ids.values()))
+    emb_dir = meta.get("embeddings_dir") or (f"internal_data/embeddings/{meta['encoder_name']}" if meta.get("encoder_name") else None)
+    if not emb_dir:
+        raise ValueError("embeddings_dir missing in meta.json")
+    emb_path = (PROJECT_ROOT / emb_dir).resolve()
+    if not emb_path.exists():
+        raise FileNotFoundError(f"Embeddings folder not found: {emb_path}")
+
+    predict_fn = resolve_predict_fn(model_name)
+    last_n = meta.get("encoder_config", {}).get("last_n")
+
+    results = {}
+    seen_ids = set()
+
+    # walk embedding folder and process files whose base id is in bench.csv
+    for fp in sorted(emb_path.glob("*.pt")):
+        base_id = re.sub(r"_ln\d+$", "", fp.stem)
+        base_id = re.sub(r"_seg\d+$", "", base_id)
+        if base_id not in bench_ids:
+            continue
+
+        # honor last_n if provided
+        if last_n is not None and not fp.stem.endswith(f"_ln{int(last_n)}") and re.search(r"_ln\d+$", fp.stem):
+            continue
+
+        try:
             try:
-                try:
-                    res = predict_fn(model_id, wav_path)
-                except TypeError:
-                    res = predict_fn(wav_path)
-                results[file_id] = res
-            except Exception as e:
-                results[file_id] = {"error": repr(e)}
+                res = predict_fn(model_id, str(fp))
+            except TypeError:
+                res = predict_fn(str(fp))
+        except Exception as e:
+            results.setdefault(base_id, {"error": repr(e)})
+            continue
+
+        seen_ids.add(base_id)
+        if "error" in res:
+            results[base_id] = res
+            continue
+
+        # aggregate across segments
+        agg = results.get(base_id, {})
+        if "error" in agg:
+            continue
+        if not agg:
+            agg = {}
+        for k, v in res.items():
+            agg[k] = agg.get(k, 0.0) + float(v)
+        agg["_count"] = agg.get("_count", 0) + 1
+        results[base_id] = agg
+
+    # finalize averages and normalize
+    for bid, agg in list(results.items()):
+        if "error" in agg:
+            continue
+        cnt = agg.pop("_count", None)
+        if not cnt:
+            results[bid] = {"error": f"no usable embeddings for id {bid}"}
+            continue
+        for k in list(agg.keys()):
+            agg[k] /= cnt
+        s = sum(agg.values())
+        if s > 0:
+            for k in agg:
+                agg[k] /= s
+        results[bid] = agg
+
+    # mark bench ids with no embeddings
+    for bid in bench_ids:
+        if bid not in results:
+            results[bid] = {"error": f"no embeddings found for id {bid} in {emb_path}"}
 
     # save benchmarks.json
     out_path = MODELS_DIR / model_id / "benchmarks.json"

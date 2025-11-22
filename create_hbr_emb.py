@@ -10,7 +10,7 @@ import torchaudio
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 EMB_ROOT = PROJECT_ROOT / "internal_data" / "embeddings"
-MANIFEST_CSV = PROJECT_ROOT / "internal_data" / "manifest.csv"
+INDEX_CSV = PROJECT_ROOT / "internal_data" / "index.csv"
 
 
 class HubertEncoder:
@@ -55,10 +55,10 @@ def load_config(cfg_dir: Path) -> Dict[str, Any]:
     return cfg
 
 
-def load_manifest() -> pd.DataFrame:
-    if not MANIFEST_CSV.exists():
-        raise FileNotFoundError(f"Manifest not found: {MANIFEST_CSV}")
-    df = pd.read_csv(MANIFEST_CSV)
+def load_index() -> pd.DataFrame:
+    if not INDEX_CSV.exists():
+        raise FileNotFoundError(f"Index not found: {INDEX_CSV}")
+    df = pd.read_csv(INDEX_CSV)
     if "filepath" not in df.columns:
         df = df.rename(columns={df.columns[0]: "filepath"})
     return df
@@ -113,7 +113,7 @@ def cache_name(seg_id: str, last_n: int) -> str:
 
 def create_embeddings(out_dir: Path) -> None:
     cfg = load_config(out_dir)
-    df = load_manifest()
+    df = load_index()
     out_dir.mkdir(parents=True, exist_ok=True)
 
     last_n = int(cfg["last_n"])
