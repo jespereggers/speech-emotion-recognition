@@ -1,7 +1,7 @@
 import torch
 import pandas as pd
 from pathlib import Path
-from typing import Dict, Any
+from typing import Dict, Any, Optional, Set
 from torch.utils.data import Dataset
 
 
@@ -18,7 +18,7 @@ def _load_meta(path: Path) -> Dict[str, Any]:
     }
 
 
-def index_specs(folder: Path, allowed_ids: set[str] | None = None) -> pd.DataFrame:
+def index_specs(folder: Path, allowed_ids: Optional[Set[str]] = None) -> pd.DataFrame:
     """
     Scan a folder of precomputed spectrograms (.pt) and build
     a DataFrame with columns [filepath, label, id, H, W].

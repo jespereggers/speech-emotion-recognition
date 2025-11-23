@@ -5,6 +5,7 @@ import json
 import os
 import re
 from pathlib import Path
+from typing import Optional, List
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 MODELS_DIR = PROJECT_ROOT / "models"
@@ -38,7 +39,7 @@ def resolve_predict_fn(model_name: str):
     return mod.run
 
 
-def resolve_embedding_path(base_id: str, emb_dir: Path, last_n: int | None) -> list[Path]:
+def resolve_embedding_path(base_id: str, emb_dir: Path, last_n: Optional[int]) -> List[Path]:
     """
     Return embedding/spec paths whose base id matches bench id exactly.
     Accepts segment suffixes (_segX) and optional _ln{last_n}.

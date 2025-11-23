@@ -1,7 +1,7 @@
 import torch
 import pandas as pd
 from pathlib import Path
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional, Set
 from torch.utils.data import Dataset
 
 
@@ -18,7 +18,7 @@ def _load_meta(path: Path) -> Dict[str, Any]:
     }
 
 
-def index_embeddings(folder: Path, last_n: int | None = None, allowed_ids: set[str] | None = None) -> pd.DataFrame:
+def index_embeddings(folder: Path, last_n: Optional[int] = None, allowed_ids: Optional[Set[str]] = None) -> pd.DataFrame:
     """
     Scan a folder of precomputed wav2vec/Hubert embeddings (.pt) and build
     a DataFrame with columns [filepath, label, id, length].

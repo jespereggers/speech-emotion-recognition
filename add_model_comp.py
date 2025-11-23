@@ -1,7 +1,7 @@
 import argparse
 import json
 from pathlib import Path
-from typing import List, Dict
+from typing import List, Dict, Optional
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -20,7 +20,7 @@ def load_labels() -> List[str]:
     return []
 
 
-def load_accuracy(model_id: str) -> Dict[str, float] | None:
+def load_accuracy(model_id: str) -> Optional[Dict[str, float]]:
     meta_path = MODELS_DIR / model_id / "meta.json"
     if not meta_path.exists():
         raise FileNotFoundError(f"meta.json not found for model {model_id}")
