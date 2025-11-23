@@ -30,7 +30,11 @@ def index_embeddings(folder: Path, last_n: Optional[int] = None, allowed_ids: Op
     for p in sorted(folder.glob("*.pt")):
         if last_n is not None and not p.name.endswith(suffix):
             continue
-        meta = _load_meta(p)
+        try:
+            meta = _load_meta(p)
+        except Exception as e:
+            print(f"[WARN] Skipping unreadable embedding {p}: {e}")
+            continue
         base_id = meta["id"].split("_seg")[0] if meta.get("id") else None
         if allowed_ids is not None and base_id not in allowed_ids:
             continue
