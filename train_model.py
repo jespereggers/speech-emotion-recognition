@@ -19,6 +19,13 @@ def unique_model_id() -> str:
     return uuid.uuid4().hex[:12]
 
 
+TRAIN_MODULES = {
+    # model_name: (python -m module, embedding_flag)
+    "1d_cnn_gap": ("torch_routes.train_1d_cnn_gap", "--embeddings_dir"),
+    "spc_cnn_gap": ("torch_routes.train_spc_cnn_gap", "--specs_dir"),
+}
+
+
 def main():
     if len(sys.argv) < 3:
         print("Usage: python3 train_model.py <model_name> <embedding_folder> [model_id]")
@@ -41,25 +48,37 @@ def main():
     model_out = model_dir / "model.pth"
     metrics_path = model_dir / "metrics.json"
 
-    print(f"Running training script: {script_name} (model_id={model_id})")
     emb_path = Path(embedding_folder)
     if not emb_path.is_absolute():
         emb_path = EMB_ROOT / emb_path
     if not emb_path.exists():
         print(f"Error: embeddings folder not found at {emb_path}")
         sys.exit(1)
-    # Pass through an explicit num_workers=0 to avoid multiprocessing issues in constrained envs
-    subprocess.run(
-        [
+
+    cmd: list[str]
+    if model_name in TRAIN_MODULES:
+        module, emb_flag = TRAIN_MODULES[model_name]
+        print(f"Running training module: {module} (model_id={model_id})")
+        cmd = [
+            "python3", "-m", module,
+            emb_flag, str(emb_path),
+            "--model_out", str(model_out),
+            "--metrics_out", str(metrics_path),
+            "--num_workers", "0",
+        ]
+    else:
+        print(f"Running training script: {script_name} (model_id={model_id})")
+        # Pass through an explicit num_workers=0 to avoid multiprocessing issues in constrained envs
+        cmd = [
             "python3", str(script_path),
             "--model-id", model_id,
             "--embeddings-dir", str(emb_path),
             "--metrics-out", str(metrics_path),
             "--model-out", str(model_out),
             "--num-workers", "0",
-        ],
-        check=True,
-    )
+        ]
+
+    subprocess.run(cmd, check=True)
 
     rel_artifact = model_out.relative_to(PROJECT_ROOT)
     print(f"Stored trained model at {rel_artifact}")
