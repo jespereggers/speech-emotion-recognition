@@ -1,9 +1,10 @@
 import json
 import csv
 from pathlib import Path
+from typing import Union
 
 
-def save_json(data: dict, relative_path: str | Path):
+def save_json(data: dict, relative_path: Union[str, Path]):
     """
     Save a dictionary as JSON to a project-relative path.
     Example: save_json("internal_data/output.json", {"a": 1})
@@ -19,7 +20,7 @@ def save_json(data: dict, relative_path: str | Path):
     return out_path
 
 
-def open_json(relative_path: str | Path) -> dict:
+def open_json(relative_path: Union[str, Path]) -> dict:
     """
     Load a project-relative JSON or CSV file and return a dict.
 
