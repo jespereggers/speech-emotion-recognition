@@ -43,18 +43,30 @@ def plot_radar(acc: dict, out_path: Path):
     values += values[:1]
     angles += angles[:1]
 
-    fig, ax = plt.subplots(figsize=(6, 6), subplot_kw=dict(polar=True))
-    ax.plot(angles, values, linewidth=2, linestyle="-", color="#1f77b4")
-    ax.fill(angles, values, alpha=0.25, color="#1f77b4")
+    fig, ax = plt.subplots(figsize=(6.5, 6.5), subplot_kw=dict(polar=True))
+
+    # Styling
+    palette = "#2a9d8f"
+    grid_color = "#d3d3d3"
+    ax.set_facecolor("#f7f9fb")
+    ax.spines["polar"].set_color(grid_color)
+    ax.grid(color=grid_color, linestyle="--", linewidth=0.6, alpha=0.8)
+
+    ax.plot(angles, values, linewidth=2.6, linestyle="-", color=palette)
+    ax.fill(angles, values, alpha=0.28, color=palette)
+    ax.scatter(angles, values, s=45, color=palette, edgecolors="#0f1c2d", linewidth=0.6, zorder=3)
+
     ax.set_xticks(angles[:-1])
-    ax.set_xticklabels(labels)
+    ax.set_xticklabels(labels, fontsize=11, fontweight="bold")
     ax.set_ylim(0, 1.0)
     ax.set_yticks([0.2, 0.4, 0.6, 0.8, 1.0])
-    ax.set_yticklabels(["0.2", "0.4", "0.6", "0.8", "1.0"], color="gray")
-    ax.set_title("Per-class Accuracy", fontsize=13, fontweight="bold")
+    ax.set_yticklabels(["0.2", "0.4", "0.6", "0.8", "1.0"], color="#607080", fontsize=9)
+    ax.tick_params(axis="y", colors="#607080")
+
+    ax.set_title("Per-class Accuracy", fontsize=14, fontweight="bold", pad=18, color="#0f1c2d")
     fig.tight_layout()
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_path, bbox_inches="tight")
+    fig.savefig(out_path, bbox_inches="tight", dpi=160)
     plt.close(fig)
 
 
