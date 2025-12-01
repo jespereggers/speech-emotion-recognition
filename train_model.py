@@ -22,6 +22,7 @@ def unique_model_id() -> str:
 TRAIN_MODULES = {
     # model_name: (python -m module, embedding_flag)
     "1d_cnn_gap": ("torch_routes.train_1d_cnn_gap", "--embeddings_dir"),
+    "1d_cnn_gaps": ("torch_routes.train_1d_cnn_gaps", "--embeddings_dir"),
     "spc_cnn_gap": ("torch_routes.train_spc_cnn_gap", "--specs_dir"),
 }
 

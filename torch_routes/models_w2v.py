@@ -148,3 +148,33 @@ class Temp1DCNNGAP(nn.Module):
         z = self.dropout(z)
         logits = self.fc2(z)
         return logits
+
+
+class Temp1DCNNGAPS(nn.Module):
+    """
+    Temporal 1D CNN with global attention pooling (instead of avg) and MLP head.
+    Designed for precomputed wav2vec/Hubert embeddings; accepts optional mask.
+    """
+    def __init__(self, in_channels=768, hidden=256, mlp_hidden=128, n_classes=4, dropout=0.2, attn_hidden=128):
+        super().__init__()
+        self.conv1 = nn.Conv1d(in_channels, hidden, kernel_size=5, padding=2)
+        self.bn1   = nn.BatchNorm1d(hidden)
+        self.conv2 = nn.Conv1d(hidden, hidden, kernel_size=5, padding=2)
+        self.bn2   = nn.BatchNorm1d(hidden)
+        self.dropout = nn.Dropout(dropout)
+        self.pool  = MaskedAttentionPool1D(hidden, attn_hidden=attn_hidden)
+        self.fc1 = nn.Linear(hidden, mlp_hidden)
+        self.fc2 = nn.Linear(mlp_hidden, n_classes)
+
+    def forward(self, x, mask=None):
+        # x: [B, C, T]; mask: [B,1,T] or None
+        x = F.relu(self.bn1(self.conv1(x)))
+        x = F.relu(self.bn2(self.conv2(x)))
+        x = self.dropout(x)
+        if mask is None:
+            mask = torch.ones(x.size(0), 1, x.size(2), device=x.device, dtype=torch.bool)
+        z = self.pool(x, mask)
+        z = F.relu(self.fc1(z))
+        z = self.dropout(z)
+        logits = self.fc2(z)
+        return logits
