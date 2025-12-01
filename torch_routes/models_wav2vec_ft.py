@@ -16,7 +16,13 @@ class Wav2Vec2AttnClassifier(nn.Module):
         self.encoder = self.bundle.get_model()
         self.subsample = 320  # approx audio samples per encoder timestep for wav2vec2 base
 
-        feat_dim = self.encoder.encoder_embed_dim
+        feat_dim = getattr(self.encoder, "encoder_embed_dim", None)
+        if feat_dim is None:
+            # fallback for torchaudio versions without encoder_embed_dim attribute
+            try:
+                feat_dim = self.encoder.encoder.layers[0].self_attn.kdim
+            except Exception:
+                feat_dim = 768
         self.dropout = nn.Dropout(dropout)
         self.pool = MaskedAttentionPool1D(in_channels=feat_dim, attn_hidden=attn_hidden)
         self.fc1 = nn.Linear(feat_dim, mlp_hidden)

@@ -20,7 +20,8 @@ def load_labels_df(csv_path: str):
 
 def stratified_splits(df: pd.DataFrame, seed=42):
     le = LabelEncoder()
-    df["label_enc"] = le.fit_transform(df["label"])
-    train_df, test_df = train_test_split(df, test_size=0.2, random_state=seed, stratify=df["label_enc"])
+    work = df.copy()
+    work["label_enc"] = le.fit_transform(work["label"])
+    train_df, test_df = train_test_split(work, test_size=0.2, random_state=seed, stratify=work["label_enc"])
     train_df, val_df  = train_test_split(train_df, test_size=0.15, random_state=seed, stratify=train_df["label_enc"])
     return train_df.reset_index(drop=True), val_df.reset_index(drop=True), test_df.reset_index(drop=True), le
