@@ -39,10 +39,12 @@ class SpecFolderDataset(Dataset):
     """
     Dataset over precomputed spectrograms saved as .pt
     Expect blob: {"spec": [1,H,W], "label": str, ...}
+    Optionally applies a transform(spec) → spec.
     """
-    def __init__(self, df: pd.DataFrame, label2idx: Dict[str, int]):
+    def __init__(self, df: pd.DataFrame, label2idx: Dict[str, int], transform=None):
         self.df = df.reset_index(drop=True)
         self.label2idx = label2idx
+        self.transform = transform
 
     def __len__(self):
         return len(self.df)
@@ -51,5 +53,7 @@ class SpecFolderDataset(Dataset):
         row = self.df.iloc[idx]
         blob = torch.load(row["filepath"], map_location="cpu")
         spec = blob["spec"]  # [1, H, W]
+        if self.transform:
+            spec = self.transform(spec)
         y = self.label2idx[row["label"]]
         return spec, y

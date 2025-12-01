@@ -5,6 +5,7 @@ from pathlib import Path
 import torch
 import torch.nn as nn
 from torch.utils.data import DataLoader
+import random
 
 from torch_routes.dataset_spec_folder import index_specs, SpecFolderDataset
 from torch_routes.models_spec import SpecCNNGAP
@@ -16,6 +17,33 @@ from torch_routes.common.train_shared import (
 
 def forward_kwargs_fn(batch):
     return {}
+
+
+def make_augment(spec_time_mask=18, spec_freq_mask=6, noise_std=0.01, gain_min=0.8, gain_max=1.2, p=0.6):
+    def _aug(spec):
+        # spec: [1, H, W]
+        if random.random() > p:
+            return spec
+        x = spec.clone()
+        # random gain
+        gain = random.uniform(gain_min, gain_max)
+        x = x * gain
+        # additive noise scaled by std
+        noise = torch.randn_like(x) * noise_std
+        x = x + noise
+        _, H, W = x.shape
+        # time masking (mask along W axis)
+        if W > 1 and spec_time_mask > 0:
+            t = random.randint(1, min(spec_time_mask, W))
+            t0 = random.randint(0, W - t)
+            x[:, :, t0:t0 + t] = 0.0
+        # freq masking (mask along H axis)
+        if H > 1 and spec_freq_mask > 0:
+            f = random.randint(1, min(spec_freq_mask, H))
+            f0 = random.randint(0, H - f)
+            x[:, f0:f0 + f, :] = 0.0
+        return x
+    return _aug
 
 
 def main(
@@ -44,7 +72,8 @@ def main(
     df_splits = stratified_splits(df[["filepath", "label"]], seed=42)
     train_df, val_df, test_df, _ = df_splits
 
-    train_ds = SpecFolderDataset(train_df, label2idx)
+    aug = make_augment()
+    train_ds = SpecFolderDataset(train_df, label2idx, transform=aug)
     val_ds   = SpecFolderDataset(val_df, label2idx)
     test_ds  = SpecFolderDataset(test_df, label2idx)
 
