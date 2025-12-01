@@ -23,7 +23,7 @@ TRAIN_MODULES = {
     # model_name: (python -m module, embedding_flag)
     "1d_cnn_gap": ("torch_routes.train_1d_cnn_gap", "--embeddings_dir"),
     "1d_cnn_gaps": ("torch_routes.train_1d_cnn_gaps", "--embeddings_dir"),
-    "1d_cnn_gaps_ft": ("torch_routes.train_1d_cnn_gaps_ft", None),
+    "1d_cnn_gaps_ft": ("torch_routes.train_1d_cnn_gaps_ft", "--embeddings_dir"),
     "spc_cnn_gap": ("torch_routes.train_spc_cnn_gap", "--specs_dir"),
 }
 
@@ -51,7 +51,8 @@ def main():
     metrics_path = model_dir / "metrics.json"
 
     emb_path = None
-    if TRAIN_MODULES.get(model_name, (None, None))[1]:
+    emb_flag = TRAIN_MODULES.get(model_name, (None, None))[1]
+    if emb_flag:
         emb_path = Path(embedding_folder)
         if not emb_path.is_absolute():
             emb_path = EMB_ROOT / emb_path

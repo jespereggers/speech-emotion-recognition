@@ -26,10 +26,11 @@ class WaveformManifestDataset(torch.utils.data.Dataset):
     Dataset over manifest.csv rows, returning (waveform, label_idx, num_samples).
     Expects manifest DataFrame columns: filepath, label.
     """
-    def __init__(self, df: pd.DataFrame, label2idx: Dict[str, int], target_sr: int = 16000):
+    def __init__(self, df: pd.DataFrame, label2idx: Dict[str, int], target_sr: int = 16000, trim_seconds: float = None):
         self.df = df.reset_index(drop=True)
         self.label2idx = label2idx
         self.target_sr = target_sr
+        self.trim_seconds = trim_seconds
 
     def __len__(self):
         return len(self.df)
@@ -38,5 +39,9 @@ class WaveformManifestDataset(torch.utils.data.Dataset):
         row = self.df.iloc[idx]
         wav_path = os.path.abspath(row["filepath"])
         wav = _to_mono_resampled(wav_path, self.target_sr)
+        if self.trim_seconds:
+            max_len = int(self.target_sr * float(self.trim_seconds))
+            if wav.numel() > max_len:
+                wav = wav[:max_len]
         label_idx = self.label2idx[row["label"]]
         return wav, label_idx, wav.shape[0]

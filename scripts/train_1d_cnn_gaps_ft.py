@@ -13,6 +13,7 @@ def run(cmd: list[str]):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--model-id", required=True)
+    parser.add_argument("--embeddings-dir", required=True)
     parser.add_argument("--metrics-out", default=None)
     parser.add_argument("--model-out", default=None)
     parser.add_argument("--epochs", default=None)
@@ -25,6 +26,7 @@ def main():
 
     cmd = [
         "python3", "-m", "torch_routes.train_1d_cnn_gaps_ft",
+        "--embeddings_dir", args.embeddings_dir,
         "--model_out", model_out,
         "--num_workers", args.num_workers,
     ]

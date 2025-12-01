@@ -51,8 +51,10 @@ def run(model_id: str, wav_path: str, device: str = "auto") -> dict:
     checkpoint = torch.load(model_path, map_location="cpu")
     label_names = checkpoint.get("label_names", load_default_labels())
     n_classes = len(label_names)
+    meta = checkpoint.get("meta", {})
+    encoder_name = meta.get("encoder_name", "wav2vec2")
 
-    model = Wav2Vec2AttnClassifier(n_classes=n_classes, dropout=0.3, attn_hidden=128, mlp_hidden=128).to(device)
+    model = Wav2Vec2AttnClassifier(n_classes=n_classes, dropout=0.3, attn_hidden=128, mlp_hidden=128, encoder_name=encoder_name).to(device)
     model.load_state_dict(checkpoint["model_state_dict"])
     model.eval()
 
