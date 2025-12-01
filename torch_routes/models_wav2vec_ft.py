@@ -1,0 +1,48 @@
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+import torchaudio
+
+from torch_routes.models_w2v import MaskedAttentionPool1D
+
+
+class Wav2Vec2AttnClassifier(nn.Module):
+    """
+    End-to-end wav2vec2 fine-tune with global attention pooling and MLP head.
+    """
+    def __init__(self, n_classes: int, dropout: float = 0.3, attn_hidden: int = 128, mlp_hidden: int = 128):
+        super().__init__()
+        self.bundle = torchaudio.pipelines.WAV2VEC2_BASE
+        self.encoder = self.bundle.get_model()
+        self.subsample = 320  # approx audio samples per encoder timestep for wav2vec2 base
+
+        feat_dim = self.encoder.encoder_embed_dim
+        self.dropout = nn.Dropout(dropout)
+        self.pool = MaskedAttentionPool1D(in_channels=feat_dim, attn_hidden=attn_hidden)
+        self.fc1 = nn.Linear(feat_dim, mlp_hidden)
+        self.fc2 = nn.Linear(mlp_hidden, n_classes)
+
+    def _feat_lengths(self, wav_lengths: torch.Tensor, max_len: int) -> torch.Tensor:
+        # Rough mapping from audio samples to encoder steps; clamp to max feature len
+        feat_len = torch.div(wav_lengths + self.subsample - 1, self.subsample, rounding_mode="floor")
+        return torch.clamp(feat_len, max=max_len)
+
+    def forward(self, wav: torch.Tensor, lengths: torch.Tensor = None):
+        # wav: [B, T_wav]
+        feats, _ = self.encoder.extract_features(wav)
+        h = feats[-1]  # [B, T_feat, C]
+        h = h.transpose(1, 2)  # [B, C, T_feat]
+
+        if lengths is not None:
+            feat_len = self._feat_lengths(lengths.to(h.device), h.size(2))
+            B, T_feat = h.size(0), h.size(2)
+            mask = torch.zeros(B, 1, T_feat, device=h.device, dtype=torch.bool)
+            for i, fl in enumerate(feat_len):
+                mask[i, 0, : int(fl.item())] = True
+        else:
+            mask = torch.ones(h.size(0), 1, h.size(2), device=h.device, dtype=torch.bool)
+
+        z = self.pool(h, mask)
+        z = self.dropout(F.relu(self.fc1(z)))
+        logits = self.fc2(z)
+        return logits

@@ -70,75 +70,89 @@ def bench(model_id: str):
     bench_rows = load_bench_rows(model_id)
     bench_ids = {row["id"]: row["label"] for row in bench_rows}
     labels = sorted(set(bench_ids.values()))
-    emb_dir = meta.get("embeddings_dir") or (f"internal_data/embeddings/{meta['encoder_name']}" if meta.get("encoder_name") else None)
-    if not emb_dir:
-        raise ValueError("embeddings_dir missing in meta.json")
-    emb_path = (PROJECT_ROOT / emb_dir).resolve()
-    if not emb_path.exists():
-        raise FileNotFoundError(f"Embeddings folder not found: {emb_path}")
-
     predict_fn = resolve_predict_fn(model_name)
-    last_n = meta.get("encoder_config", {}).get("last_n")
 
     results = {}
-    seen_ids = set()
 
-    # walk embedding folder and process files whose base id is in bench.csv
-    for fp in sorted(emb_path.glob("*.pt")):
-        base_id = re.sub(r"_ln\d+$", "", fp.stem)
-        base_id = re.sub(r"_seg\d+$", "", base_id)
-        if base_id not in bench_ids:
-            continue
-
-        # honor last_n if provided
-        if last_n is not None and not fp.stem.endswith(f"_ln{int(last_n)}") and re.search(r"_ln\d+$", fp.stem):
-            continue
-
-        try:
+    if model_name == "1d_cnn_gaps_ft":
+        # end-to-end model: run directly on WAVs listed in bench.csv
+        for row in bench_rows:
+            wav_path = Path(row["filepath"])
+            bid = row["id"]
             try:
-                res = predict_fn(model_id, str(fp))
-            except TypeError:
-                res = predict_fn(str(fp))
-        except Exception as e:
-            results.setdefault(base_id, {"error": repr(e)})
-            continue
+                try:
+                    res = predict_fn(model_id, str(wav_path))
+                except TypeError:
+                    res = predict_fn(str(wav_path))
+            except Exception as e:
+                results[bid] = {"error": repr(e)}
+                continue
+            if "error" in res:
+                results[bid] = res
+                continue
+            results[bid] = res
+    else:
+        emb_dir = meta.get("embeddings_dir") or (f"internal_data/embeddings/{meta['encoder_name']}" if meta.get("encoder_name") else None)
+        if not emb_dir:
+            raise ValueError("embeddings_dir missing in meta.json")
+        emb_path = (PROJECT_ROOT / emb_dir).resolve()
+        if not emb_path.exists():
+            raise FileNotFoundError(f"Embeddings folder not found: {emb_path}")
 
-        seen_ids.add(base_id)
-        if "error" in res:
-            results[base_id] = res
-            continue
+        last_n = meta.get("encoder_config", {}).get("last_n")
+        seen_ids = set()
 
-        # aggregate across segments
-        agg = results.get(base_id, {})
-        if "error" in agg:
-            continue
-        if not agg:
-            agg = {}
-        for k, v in res.items():
-            agg[k] = agg.get(k, 0.0) + float(v)
-        agg["_count"] = agg.get("_count", 0) + 1
-        results[base_id] = agg
+        for fp in sorted(emb_path.glob("*.pt")):
+            base_id = re.sub(r"_ln\d+$", "", fp.stem)
+            base_id = re.sub(r"_seg\d+$", "", base_id)
+            if base_id not in bench_ids:
+                continue
 
-    # finalize averages and normalize
-    for bid, agg in list(results.items()):
-        if "error" in agg:
-            continue
-        cnt = agg.pop("_count", None)
-        if not cnt:
-            results[bid] = {"error": f"no usable embeddings for id {bid}"}
-            continue
-        for k in list(agg.keys()):
-            agg[k] /= cnt
-        s = sum(agg.values())
-        if s > 0:
-            for k in agg:
-                agg[k] /= s
-        results[bid] = agg
+            if last_n is not None and not fp.stem.endswith(f"_ln{int(last_n)}") and re.search(r"_ln\d+$", fp.stem):
+                continue
 
-    # mark bench ids with no embeddings
-    for bid in bench_ids:
-        if bid not in results:
-            results[bid] = {"error": f"no embeddings found for id {bid} in {emb_path}"}
+            try:
+                try:
+                    res = predict_fn(model_id, str(fp))
+                except TypeError:
+                    res = predict_fn(str(fp))
+            except Exception as e:
+                results.setdefault(base_id, {"error": repr(e)})
+                continue
+
+            seen_ids.add(base_id)
+            if "error" in res:
+                results[base_id] = res
+                continue
+
+            agg = results.get(base_id, {})
+            if "error" in agg:
+                continue
+            if not agg:
+                agg = {}
+            for k, v in res.items():
+                agg[k] = agg.get(k, 0.0) + float(v)
+            agg["_count"] = agg.get("_count", 0) + 1
+            results[base_id] = agg
+
+        for bid, agg in list(results.items()):
+            if "error" in agg:
+                continue
+            cnt = agg.pop("_count", None)
+            if not cnt:
+                results[bid] = {"error": f"no usable embeddings for id {bid}"}
+                continue
+            for k in list(agg.keys()):
+                agg[k] /= cnt
+            s = sum(agg.values())
+            if s > 0:
+                for k in agg:
+                    agg[k] /= s
+            results[bid] = agg
+
+        for bid in bench_ids:
+            if bid not in results:
+                results[bid] = {"error": f"no embeddings found for id {bid} in {emb_path}"}
 
     # save benchmarks.json
     out_path = MODELS_DIR / model_id / "benchmarks.json"

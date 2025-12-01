@@ -27,3 +27,30 @@ def collate_w2v_variable(batch):
 
     y = torch.tensor(ys, dtype=torch.long)
     return X, y, mask
+
+
+def collate_waveform_pad(batch):
+    """
+    batch: list of (wav[T], y_int, num_samples)
+    Pads waveforms to max length.
+    Returns:
+      wav_batch: [B, T_max]
+      y: [B]
+      lengths: [B]
+    """
+    waves, ys, lens = [], [], []
+    for wav, y, l in batch:
+        waves.append(wav)
+        ys.append(y)
+        lens.append(int(l))
+
+    lengths = torch.tensor(lens, dtype=torch.long)
+    # pad to T_max
+    T_max = lengths.max().item()
+    B = len(waves)
+    out = torch.zeros(B, T_max, dtype=waves[0].dtype)
+    for i, wav in enumerate(waves):
+        out[i, : wav.shape[0]] = wav
+
+    y = torch.tensor(ys, dtype=torch.long)
+    return out, y, lengths

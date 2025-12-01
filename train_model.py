@@ -23,13 +23,14 @@ TRAIN_MODULES = {
     # model_name: (python -m module, embedding_flag)
     "1d_cnn_gap": ("torch_routes.train_1d_cnn_gap", "--embeddings_dir"),
     "1d_cnn_gaps": ("torch_routes.train_1d_cnn_gaps", "--embeddings_dir"),
+    "1d_cnn_gaps_ft": ("torch_routes.train_1d_cnn_gaps_ft", None),
     "spc_cnn_gap": ("torch_routes.train_spc_cnn_gap", "--specs_dir"),
 }
 
 
 def main():
     if len(sys.argv) < 3:
-        print("Usage: python3 train_model.py <model_name> <embedding_folder> [model_id]")
+        print("Usage: python3 train_model.py <model_name> <embedding_folder-or-placeholder> [model_id]")
         sys.exit(1)
 
     model_name = sys.argv[1]
@@ -49,12 +50,14 @@ def main():
     model_out = model_dir / "model.pth"
     metrics_path = model_dir / "metrics.json"
 
-    emb_path = Path(embedding_folder)
-    if not emb_path.is_absolute():
-        emb_path = EMB_ROOT / emb_path
-    if not emb_path.exists():
-        print(f"Error: embeddings folder not found at {emb_path}")
-        sys.exit(1)
+    emb_path = None
+    if TRAIN_MODULES.get(model_name, (None, None))[1]:
+        emb_path = Path(embedding_folder)
+        if not emb_path.is_absolute():
+            emb_path = EMB_ROOT / emb_path
+        if not emb_path.exists():
+            print(f"Error: embeddings folder not found at {emb_path}")
+            sys.exit(1)
 
     cmd: list[str]
     if model_name in TRAIN_MODULES:
@@ -62,11 +65,14 @@ def main():
         print(f"Running training module: {module} (model_id={model_id})")
         cmd = [
             "python3", "-m", module,
-            emb_flag, str(emb_path),
+        ]
+        if emb_flag:
+            cmd.extend([emb_flag, str(emb_path)])
+        cmd.extend([
             "--model_out", str(model_out),
             "--metrics_out", str(metrics_path),
             "--num_workers", "0",
-        ]
+        ])
     else:
         print(f"Running training script: {script_name} (model_id={model_id})")
         # Pass through an explicit num_workers=0 to avoid multiprocessing issues in constrained envs
@@ -95,15 +101,20 @@ def main():
 
     # load encoder config + name
     encoder_cfg = {}
-    cfg_path = emb_path / "config.json"
-    if cfg_path.exists():
-        try:
-            with cfg_path.open("r", encoding="utf-8") as f:
-                encoder_cfg = json.load(f)
-        except Exception as e:
-            print(f"Warning: failed to read encoder config at {cfg_path}: {e}")
-    encoder_name = emb_path.name
-    embeddings_dir = str(emb_path.relative_to(PROJECT_ROOT))
+    encoder_name = None
+    embeddings_dir = None
+    if emb_path is not None:
+        cfg_path = emb_path / "config.json"
+        if cfg_path.exists():
+            try:
+                with cfg_path.open("r", encoding="utf-8") as f:
+                    encoder_cfg = json.load(f)
+            except Exception as e:
+                print(f"Warning: failed to read encoder config at {cfg_path}: {e}")
+        encoder_name = emb_path.name
+        embeddings_dir = str(emb_path.relative_to(PROJECT_ROOT))
+    else:
+        encoder_name = "waveform"
 
     # copy manifest/bench for traceability
     for fname in ["manifest.csv", "bench.csv"]:
