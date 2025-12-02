@@ -10,16 +10,6 @@ PROJECT_ROOT = Path(__file__).resolve().parent
 MODELS_DIR = PROJECT_ROOT / "models"
 
 
-def load_labels() -> List[str]:
-    labels_path = PROJECT_ROOT / "config" / "labels.json"
-    if labels_path.exists():
-        with labels_path.open("r", encoding="utf-8") as f:
-            blob = json.load(f)
-            if isinstance(blob, dict) and "labels" in blob:
-                return list(blob["labels"])
-    return []
-
-
 def load_accuracy(model_id: str) -> Optional[Dict[str, float]]:
     meta_path = MODELS_DIR / model_id / "meta.json"
     if not meta_path.exists():
@@ -68,9 +58,9 @@ def main():
     args = parser.parse_args()
 
     models = args.model_ids
-    labels = load_labels()
     accuracies = {}
     valid_models = []
+    label_union: set[str] = set()
     for mid in models:
         acc = load_accuracy(mid)
         if acc is None:
@@ -78,12 +68,12 @@ def main():
             continue
         accuracies[mid] = acc
         valid_models.append(mid)
-        if not labels:
-            labels = sorted([k for k in acc.keys() if k != "overall"])
+        label_union.update(k for k in acc.keys() if k != "overall")
 
     if not valid_models:
         raise SystemExit("No valid models with benchmarks found.")
 
+    labels = sorted(label_union)
     out_path = MODELS_DIR / "model_comp.png"
     plot_comparison(valid_models, accuracies, labels, out_path)
     print(f"Wrote comparison plot to {out_path}")
