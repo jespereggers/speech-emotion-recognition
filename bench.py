@@ -39,6 +39,19 @@ def resolve_predict_fn(model_name: str):
     return mod.run
 
 
+def read_bench_csv(csv_path: Path) -> List[dict]:
+    if not csv_path.exists():
+        raise FileNotFoundError(f"Bench CSV not found: {csv_path}")
+    rows = []
+    with csv_path.open("r", encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            rows.append(row)
+    if not rows:
+        raise ValueError(f"No rows found in bench CSV: {csv_path}")
+    return rows
+
+
 def resolve_embedding_path(base_id: str, emb_dir: Path, last_n: Optional[int]) -> List[Path]:
     """
     Return embedding/spec paths whose base id matches bench id exactly.
@@ -61,13 +74,15 @@ def resolve_embedding_path(base_id: str, emb_dir: Path, last_n: Optional[int]) -
     return matched
 
 
-def bench(model_id: str):
+def bench(model_id: str, bench_csv: Optional[str] = None):
     meta = load_meta(model_id)
     model_name = meta.get("model_name")
     if not model_name:
         raise ValueError("model_name missing in meta.json")
 
-    bench_rows = load_bench_rows(model_id)
+    external_bench = bench_csv is not None
+    bench_source = Path(bench_csv) if bench_csv else (MODELS_DIR / model_id / "bench.csv")
+    bench_rows = read_bench_csv(bench_source) if external_bench else load_bench_rows(model_id)
     bench_ids = {row["id"]: row["label"] for row in bench_rows}
     labels = sorted(set(bench_ids.values()))
     predict_fn = resolve_predict_fn(model_name)
@@ -154,11 +169,6 @@ def bench(model_id: str):
             if bid not in results:
                 results[bid] = {"error": f"no embeddings found for id {bid} in {emb_path}"}
 
-    # save benchmarks.json
-    out_path = MODELS_DIR / model_id / "benchmarks.json"
-    with out_path.open("w", encoding="utf-8") as f:
-        json.dump(results, f, ensure_ascii=False, indent=2)
-
     # compute confusion/accuracy
     id_to_label = {row["id"]: row["label"] for row in bench_rows}
     cm = {t: {p: 0 for p in labels} for t in labels}
@@ -184,10 +194,22 @@ def bench(model_id: str):
         acc[t] = (cm[t][t] / row_total) if row_total else 0.0
     acc["overall"] = (correct / total) if total else 0.0
 
-    # update meta
+    # save benchmarks.json
+    out_path = MODELS_DIR / model_id / "benchmarks.json"
+    with out_path.open("w", encoding="utf-8") as f:
+        json.dump(results, f, ensure_ascii=False, indent=2)
+
+    # update meta, flagging external bench source when used
     meta.setdefault("benchmarks", {})
     meta["benchmarks"]["confusion"] = cm
     meta["benchmarks"]["accuracy"] = acc
+    if external_bench:
+        meta["benchmarks"]["source"] = {
+            "type": "external",
+            "path": str(bench_source),
+        }
+    else:
+        meta["benchmarks"].pop("source", None)
     meta_path = MODELS_DIR / model_id / "meta.json"
     with meta_path.open("w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=2)
@@ -197,7 +219,8 @@ def bench(model_id: str):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Run benchmarks for a single model (using its bench.csv).")
-    parser.add_argument("model_id")
+    parser = argparse.ArgumentParser(description="Run benchmarks for a model. Usage: python3 bench.py <model_id> [path/to/custom_bench.csv]")
+    parser.add_argument("model_id", help="Model id to evaluate (folder under models/)")
+    parser.add_argument("bench_csv", nargs="?", help="Optional custom bench CSV path")
     args = parser.parse_args()
-    bench(args.model_id)
+    bench(args.model_id, bench_csv=args.bench_csv)
