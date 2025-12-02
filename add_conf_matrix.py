@@ -76,9 +76,11 @@ def main():
     args = parser.parse_args()
 
     cm = load_confusion(args.model_id)
-    labels = load_labels()
-    if not labels:
-        labels = sorted(cm.keys())
+    # Use all labels present in the confusion matrix (true or predicted) to match the bench run.
+    labels = sorted({
+        *cm.keys(),
+        *(p for rows in cm.values() for p in rows.keys()),
+    })
     out_path = MODELS_DIR / args.model_id / "confusion_plot.png"
     plot_confusion(cm, labels, out_path)
     print(f"Wrote {out_path}")
