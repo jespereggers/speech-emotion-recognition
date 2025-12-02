@@ -127,3 +127,30 @@ class SpecCNNGAP(nn.Module):
         h = self.dropout(h)
         logits = self.fc2(h)
         return logits
+
+
+class SpecCNNGAPS(nn.Module):
+    """
+    2D CNN trunk with global attention pooling (instead of GAP) and MLP head.
+    Intended for fixed-size log-mel spectrogram tensors [B,1,H,W].
+    """
+    def __init__(self, n_classes: int, hidden: int = 128, mlp_hidden: int = 128, dropout: float = 0.3, attn_hidden: int = 128):
+        super().__init__()
+        self.stem = nn.Sequential(
+            nn.Conv2d(1, 32, 3, padding=1), nn.BatchNorm2d(32), nn.ReLU(), nn.MaxPool2d(2),
+            nn.Conv2d(32, hidden, 3, padding=1), nn.BatchNorm2d(hidden), nn.ReLU(), nn.MaxPool2d(2),
+            nn.Conv2d(hidden, hidden, 3, padding=1), nn.BatchNorm2d(hidden), nn.ReLU(),
+        )
+        self.dropout = nn.Dropout(dropout)
+        self.pool = SpecAttentionPool2D(hidden, attn_hidden=attn_hidden)
+        self.fc1 = nn.Linear(hidden, mlp_hidden)
+        self.fc2 = nn.Linear(mlp_hidden, n_classes)
+
+    def forward(self, x):
+        z = self.stem(x)
+        z = self.dropout(z)
+        h = self.pool(z)
+        h = F.relu(self.fc1(h))
+        h = self.dropout(h)
+        logits = self.fc2(h)
+        return logits
