@@ -35,6 +35,8 @@ def load_config(cfg_dir: Path) -> Dict[str, Any]:
     cfg.setdefault("ref", "max")
     cfg.setdefault("normalize_per_spec", True)
     cfg.setdefault("pad_mode", "min_fill")
+    # optional augment settings (used downstream; stored for reference)
+    cfg.setdefault("augment", {})
     return cfg
 
 
@@ -117,6 +119,11 @@ def create_embeddings(out_dir: Path) -> None:
     cfg = load_config(out_dir)
     df = load_index()
     out_dir.mkdir(parents=True, exist_ok=True)
+
+    # persist config (including defaults) back to disk for traceability
+    cfg_path = out_dir / "config.json"
+    with cfg_path.open("w", encoding="utf-8") as f:
+        json.dump(cfg, f, ensure_ascii=False, indent=2)
 
     target_sr = int(cfg["sample_rate"])
     seg_s = float(cfg["segment_seconds"])
