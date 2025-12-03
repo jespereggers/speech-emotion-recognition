@@ -24,31 +24,16 @@ class Wav2Vec2AttnClassifier(nn.Module):
         attn_hidden: int = 128,
         mlp_hidden: int = 128,
         encoder_name: str = "wav2vec2",
-        unfreeze_last: int = 4,
+        unfreeze_last: int = None,
     ):
         super().__init__()
         self.bundle = _select_bundle(encoder_name)
         self.encoder = self.bundle.get_model()
         self.subsample = 320  # approx audio samples per encoder timestep for wav2vec2/hubert base
 
-        # freeze all encoder params first, then unfreeze the last N transformer layers
+        # fully fine-tune encoder (no freezing)
         for p in self.encoder.parameters():
-            p.requires_grad = False
-        try:
-            layers = self.encoder.encoder.transformer.layers
-            if unfreeze_last is None or unfreeze_last <= 0:
-                pass
-            else:
-                for layer in layers[-int(unfreeze_last):]:
-                    for p in layer.parameters():
-                        p.requires_grad = True
-            # always unfreeze feature_projection to adapt scales
-            for p in self.encoder.encoder.feature_projection.parameters():
-                p.requires_grad = True
-        except Exception:
-            # if structure differs, fall back to fully trainable
-            for p in self.encoder.parameters():
-                p.requires_grad = True
+            p.requires_grad = True
 
         feat_dim = getattr(self.encoder, "encoder_embed_dim", None)
         if feat_dim is None:

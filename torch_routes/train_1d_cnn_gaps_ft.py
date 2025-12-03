@@ -24,9 +24,11 @@ def forward_kwargs_fn(batch):
 def main(
     embeddings_dir: str,
     model_out: str,
-    epochs: int = 10,
+    epochs: int = 30,
     batch_size: int = 4,
-    lr: float = 2e-5,
+    head_lr: float = 3e-5,
+    encoder_lr: float = 1e-5,
+    weight_decay: float = 1e-4,
     num_workers: int = 0,
     metrics_out=None,
 ):
@@ -81,7 +83,22 @@ def main(
     y_train_enc = train_df["label"].map(label2idx).to_numpy()
     class_w = compute_balanced_ce_weight(y_train_enc, len(labels), device)
     criterion = nn.CrossEntropyLoss(weight=class_w)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=1e-4)
+    # separate LR for encoder vs. head for stability and best accuracy on larger datasets
+    enc_params, head_params = [], []
+    for name, param in model.named_parameters():
+        if not param.requires_grad:
+            continue
+        if name.startswith("encoder."):
+            enc_params.append(param)
+        else:
+            head_params.append(param)
+    optimizer = torch.optim.AdamW(
+        [
+            {"params": enc_params, "lr": encoder_lr},
+            {"params": head_params, "lr": head_lr},
+        ],
+        weight_decay=weight_decay,
+    )
 
     os.makedirs(os.path.dirname(model_out), exist_ok=True)
     print(f"[INFO] Fine-tuning 1d_cnn_gaps_ft on waveforms from manifest: {manifest_path}")
@@ -124,9 +141,11 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--embeddings_dir", required=True, help="Folder with encoder config.json (e.g., hbr_default)")
     p.add_argument("--model_out", default=os.path.join(root, "models/1d_cnn_gaps_ft.pth"))
-    p.add_argument("--epochs", type=int, default=10)
+    p.add_argument("--epochs", type=int, default=30)
     p.add_argument("--batch_size", type=int, default=4)
-    p.add_argument("--lr", type=float, default=2e-5)
+    p.add_argument("--head_lr", type=float, default=3e-5)
+    p.add_argument("--encoder_lr", type=float, default=1e-5)
+    p.add_argument("--weight_decay", type=float, default=1e-4)
     p.add_argument("--num_workers", type=int, default=0)
     p.add_argument("--metrics_out", default=None)
     args = p.parse_args()
