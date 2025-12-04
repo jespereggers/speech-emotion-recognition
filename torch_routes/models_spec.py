@@ -154,3 +154,65 @@ class SpecCNNGAPS(nn.Module):
         h = self.dropout(h)
         logits = self.fc2(h)
         return logits
+
+
+class SequenceAttentionPool1D(nn.Module):
+    """
+    Attention pooling over sequence dimension (L).
+    x: [B, L, D] -> returns [B, D]
+    """
+    def __init__(self, dim: int, attn_hidden: int = 128):
+        super().__init__()
+        self.proj1 = nn.Linear(dim, attn_hidden)
+        self.proj2 = nn.Linear(attn_hidden, 1)
+
+    def forward(self, x):
+        h = torch.tanh(self.proj1(x))       # [B, L, Hh]
+        logits = self.proj2(h).squeeze(-1)  # [B, L]
+        attn = torch.softmax(logits, dim=1) # [B, L]
+        out = torch.sum(x * attn.unsqueeze(-1), dim=1)  # [B, D]
+        return out
+
+
+class SpecCNNLSTMGAPS(nn.Module):
+    """
+    CNN trunk over spectrograms -> BiLSTM over time axis -> attention pooling -> MLP head.
+    Designed for log-mel spectrograms [B,1,H,W].
+    """
+    def __init__(
+        self,
+        n_classes: int,
+        hidden: int = 128,
+        mlp_hidden: int = 128,
+        lstm_hidden: int = 128,
+        dropout: float = 0.3,
+        attn_hidden: int = 128,
+    ):
+        super().__init__()
+        self.stem = nn.Sequential(
+            nn.Conv2d(1, 32, 3, padding=1), nn.BatchNorm2d(32), nn.ReLU(), nn.MaxPool2d(2),
+            nn.Conv2d(32, hidden, 3, padding=1), nn.BatchNorm2d(hidden), nn.ReLU(), nn.MaxPool2d(2),
+            nn.Conv2d(hidden, hidden, 3, padding=1), nn.BatchNorm2d(hidden), nn.ReLU(),
+        )
+        self.dropout = nn.Dropout(dropout)
+        self.lstm = nn.LSTM(
+            input_size=hidden, hidden_size=lstm_hidden,
+            num_layers=1, batch_first=True, bidirectional=True,
+        )
+        self.pool = SequenceAttentionPool1D(dim=2 * lstm_hidden, attn_hidden=attn_hidden)
+        self.fc1 = nn.Linear(2 * lstm_hidden, mlp_hidden)
+        self.fc2 = nn.Linear(mlp_hidden, n_classes)
+
+    def forward(self, x):
+        # x: [B,1,H,W]
+        z = self.stem(x)                     # [B, C, H', W']
+        z = self.dropout(z)
+        z = z.mean(dim=2)                    # [B, C, W']
+        seq = z.transpose(1, 2)              # [B, W', C]
+        seq_out, _ = self.lstm(seq)          # [B, W', 2*lstm_hidden]
+        seq_out = self.dropout(seq_out)
+        h = self.pool(seq_out)               # [B, 2*lstm_hidden]
+        h = F.relu(self.fc1(h))
+        h = self.dropout(h)
+        logits = self.fc2(h)
+        return logits
