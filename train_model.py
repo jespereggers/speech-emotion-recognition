@@ -27,6 +27,7 @@ TRAIN_MODULES = {
     "spc_cnn_gap": ("torch_routes.train_spc_cnn_gap", "--specs_dir"),
     "spc_cnn_gaps": ("torch_routes.train_spc_cnn_gaps", "--specs_dir"),
     "spc_cnn_lstm_gaps": ("torch_routes.train_spc_cnn_lstm_gaps", "--specs_dir"),
+    "spc_resnet_attn": ("torch_routes.train_spc_resnet_attn", "--specs_dir"),
 }
 
 
