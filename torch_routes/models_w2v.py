@@ -178,3 +178,39 @@ class Temp1DCNNGAPS(nn.Module):
         z = self.dropout(z)
         logits = self.fc2(z)
         return logits
+
+
+class Temp1DCNNLSTMGAPS(nn.Module):
+    """
+    Temporal 1D CNN trunk -> BiLSTM -> attention pooling -> MLP head.
+    Designed for precomputed wav2vec/Hubert embeddings; accepts optional mask for attention.
+    """
+    def __init__(self, in_channels=768, hidden=256, lstm_hidden=256, mlp_hidden=128, n_classes=4, dropout=0.2, attn_hidden=128):
+        super().__init__()
+        self.conv1 = nn.Conv1d(in_channels, hidden, kernel_size=5, padding=2)
+        self.bn1   = nn.BatchNorm1d(hidden)
+        self.conv2 = nn.Conv1d(hidden, hidden, kernel_size=5, padding=2)
+        self.bn2   = nn.BatchNorm1d(hidden)
+        self.dropout = nn.Dropout(dropout)
+        self.lstm = nn.LSTM(input_size=hidden, hidden_size=lstm_hidden, num_layers=1, batch_first=True, bidirectional=True)
+        self.pool  = MaskedAttentionPool1D(in_channels=2 * lstm_hidden, attn_hidden=attn_hidden)
+        self.fc1 = nn.Linear(2 * lstm_hidden, mlp_hidden)
+        self.fc2 = nn.Linear(mlp_hidden, n_classes)
+
+    def forward(self, x, mask=None):
+        # x: [B, C, T]; mask: [B,1,T] or None
+        x = F.relu(self.bn1(self.conv1(x)))
+        x = F.relu(self.bn2(self.conv2(x)))
+        x = self.dropout(x)
+        x = x.transpose(1, 2)  # [B, T, C]
+        seq_out, _ = self.lstm(x)  # [B, T, 2*lstm_hidden]
+        seq_out = self.dropout(seq_out)
+        if mask is None:
+            attn_mask = torch.ones(seq_out.size(0), 1, seq_out.size(1), device=seq_out.device, dtype=torch.bool)
+        else:
+            attn_mask = mask
+        z = self.pool(seq_out.transpose(1, 2), attn_mask)  # pool expects [B,C,T]
+        z = F.relu(self.fc1(z))
+        z = self.dropout(z)
+        logits = self.fc2(z)
+        return logits
