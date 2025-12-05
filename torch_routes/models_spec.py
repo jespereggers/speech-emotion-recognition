@@ -29,7 +29,7 @@ class SpecAttentionPool2D(nn.Module):
         return out
 
 
-class SpecResnetAttn(nn.Module):
+class SpecResnetGAPS(nn.Module):
     """
     Spectrogram 2D CNN with attention pooling.
     Backbone: ResNet18-style trunk (torchvision if available), first conv adjusted to 1 channel.

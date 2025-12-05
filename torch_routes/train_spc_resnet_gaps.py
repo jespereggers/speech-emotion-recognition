@@ -8,7 +8,7 @@ from torch.utils.data import DataLoader
 import random
 
 from torch_routes.dataset_spec_folder import index_specs, SpecFolderDataset
-from torch_routes.models_spec import SpecResnetAttn
+from torch_routes.models_spec import SpecResnetGAPS
 from torch_routes.common.data_utils import stratified_splits, load_labels_df
 from torch_routes.common.train_shared import (
     set_seed, pick_device, compute_balanced_ce_weight, train_eval_loop
@@ -87,7 +87,7 @@ def main(
 
     # 2) Model
     device = pick_device()
-    model = SpecResnetAttn(n_classes=len(labels), attn_hidden=128, pretrained=use_pretrained, dropout=0.25).to(device)
+    model = SpecResnetGAPS(n_classes=len(labels), attn_hidden=128, pretrained=use_pretrained, dropout=0.25).to(device)
 
     # 3) Loss / opt
     y_train_enc = train_df["label"].map(label2idx).to_numpy()
@@ -97,7 +97,7 @@ def main(
 
     # 4) Train/eval
     os.makedirs(os.path.dirname(model_out), exist_ok=True)
-    print(f"[INFO] Training spc_resnet_attn (pretrained={use_pretrained}) on spectrograms in {spec_dir}")
+    print(f"[INFO] Training spc_resnet_gaps (pretrained={use_pretrained}) on spectrograms in {spec_dir}")
     metrics = train_eval_loop(
         model=model,
         optimizer=optimizer,
@@ -123,7 +123,7 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--specs_dir", "--embeddings-dir", dest="specs_dir", required=True,
                    help="Folder containing precomputed log-mel spectrograms")
-    p.add_argument("--model_out", default=os.path.join(root, "models/spc_resnet_attn.pth"))
+    p.add_argument("--model_out", default=os.path.join(root, "models/spc_resnet_gaps.pth"))
     p.add_argument("--epochs", type=int, default=25)
     p.add_argument("--batch_size", type=int, default=32)
     p.add_argument("--lr", type=float, default=1e-3)

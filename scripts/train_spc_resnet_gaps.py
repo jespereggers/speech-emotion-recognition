@@ -23,7 +23,7 @@ def main():
     model_out = args.model_out or f"models/{args.model_id}.pth"
 
     cmd = [
-        "python3", "-m", "torch_routes.train_spc_resnet_attn",
+        "python3", "-m", "torch_routes.train_spc_resnet_gaps",
         "--specs_dir", args.specs_dir,
         "--model_out", model_out,
         "--num_workers", args.num_workers,
@@ -33,7 +33,7 @@ def main():
     if args.no_pretrained:
         cmd.append("--no_pretrained")
 
-    print(f"\n=== Training spc_resnet_attn (specs: {args.specs_dir}, pretrained={not args.no_pretrained}) → {model_out} ===\n")
+    print(f"\n=== Training spc_resnet_gaps (specs: {args.specs_dir}, pretrained={not args.no_pretrained}) → {model_out} ===\n")
     run(cmd)
     print("\nTraining completed successfully!")
 

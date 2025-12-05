@@ -9,7 +9,7 @@ import torch
 os.environ.setdefault("NUMBA_DISABLE_JIT", "1")
 os.environ.setdefault("NUMBA_CACHE_DIR", str(Path.home() / ".cache" / "numba"))
 
-from torch_routes.models_spec import SpecResnetAttn
+from torch_routes.models_spec import SpecResnetGAPS
 
 
 def load_default_labels() -> list[str]:
@@ -43,7 +43,7 @@ def run(model_id: str, spec_path: str, device: str = "auto") -> dict:
     label_names = checkpoint.get("label_names", load_default_labels())
     n_classes = len(label_names)
 
-    model = SpecResnetAttn(n_classes=n_classes, attn_hidden=128, pretrained=False, dropout=0.25).to(device)
+    model = SpecResnetGAPS(n_classes=n_classes, attn_hidden=128, pretrained=False, dropout=0.25).to(device)
     model.load_state_dict(checkpoint["model_state_dict"])
     model.eval()
 
@@ -74,7 +74,7 @@ def run(model_id: str, spec_path: str, device: str = "auto") -> dict:
 
 def main():
     if len(sys.argv) != 3:
-        print("Usage: python3 predict_spc_resnet_attn.py <model_id> <path/to/spectrogram.pt>")
+        print("Usage: python3 predict_spc_resnet_gaps.py <model_id> <path/to/spectrogram.pt>")
         sys.exit(1)
     model_id = sys.argv[1]
     spec_path = sys.argv[2]
