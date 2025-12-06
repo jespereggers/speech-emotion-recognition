@@ -216,3 +216,111 @@ class SpecCNNLSTMGAPS(nn.Module):
         h = self.dropout(h)
         logits = self.fc2(h)
         return logits
+
+
+class SpecCNNDeepGAPS(nn.Module):
+    """
+    Deep plain CNN (no residual skips) with ~20 conv layers, attention pooling, and MLP head.
+    Intended to isolate depth effects versus skip connections.
+    """
+    def __init__(self, n_classes: int, mlp_hidden: int = 128, dropout: float = 0.35, attn_hidden: int = 128):
+        super().__init__()
+        layers = []
+        # conv1-3
+        in_ch, out_ch = 1, 32
+        for _ in range(3):
+            layers.append(nn.Conv2d(in_ch, out_ch, 3, padding=1))
+            layers.append(nn.BatchNorm2d(out_ch))
+            layers.append(nn.ReLU())
+            in_ch = out_ch
+        layers.append(nn.MaxPool2d(2))
+        # conv4-6
+        out_ch = 64
+        for _ in range(3):
+            layers.append(nn.Conv2d(in_ch, out_ch, 3, padding=1))
+            layers.append(nn.BatchNorm2d(out_ch))
+            layers.append(nn.ReLU())
+            in_ch = out_ch
+        layers.append(nn.MaxPool2d(2))
+        # conv7-10
+        out_ch = 128
+        for _ in range(4):
+            layers.append(nn.Conv2d(in_ch, out_ch, 3, padding=1))
+            layers.append(nn.BatchNorm2d(out_ch))
+            layers.append(nn.ReLU())
+            in_ch = out_ch
+        layers.append(nn.MaxPool2d(2))
+        # conv11-15
+        out_ch = 256
+        for _ in range(5):
+            layers.append(nn.Conv2d(in_ch, out_ch, 3, padding=1))
+            layers.append(nn.BatchNorm2d(out_ch))
+            layers.append(nn.ReLU())
+            in_ch = out_ch
+        layers.append(nn.MaxPool2d(2))
+        # conv16-20
+        for _ in range(5):
+            layers.append(nn.Conv2d(in_ch, out_ch, 3, padding=1))
+            layers.append(nn.BatchNorm2d(out_ch))
+            layers.append(nn.ReLU())
+        self.stem = nn.Sequential(*layers)
+
+        self.dropout = nn.Dropout(dropout)
+        self.pool = SpecAttentionPool2D(out_ch, attn_hidden=attn_hidden)
+        self.fc1 = nn.Linear(out_ch, mlp_hidden)
+        self.fc2 = nn.Linear(mlp_hidden, n_classes)
+
+    def forward(self, x):
+        z = self.stem(x)
+        z = self.dropout(z)
+        h = self.pool(z)
+        h = F.relu(self.fc1(h))
+        h = self.dropout(h)
+        logits = self.fc2(h)
+        return logits
+
+
+class SpecCNNResGAPS(nn.Module):
+    """
+    Shallow (3-block) CNN with residual-style skips between blocks, attention pooling, and MLP head.
+    Mirrors SpecCNNGAPS capacity but adds skip connections to isolate their impact.
+    """
+    def __init__(self, n_classes: int, hidden: int = 128, mlp_hidden: int = 128, dropout: float = 0.3, attn_hidden: int = 128):
+        super().__init__()
+        # three conv blocks, with matching channels for skip addition
+        self.block1 = nn.Sequential(
+            nn.Conv2d(1, 32, 3, padding=1), nn.BatchNorm2d(32), nn.ReLU(),
+        )
+        self.block2 = nn.Sequential(
+            nn.Conv2d(32, 32, 3, padding=1), nn.BatchNorm2d(32), nn.ReLU(),
+        )
+        self.block3 = nn.Sequential(
+            nn.Conv2d(32, hidden, 3, padding=1), nn.BatchNorm2d(hidden), nn.ReLU(),
+        )
+        self.pool1 = nn.MaxPool2d(2)
+        self.pool2 = nn.MaxPool2d(2)
+        self.dropout = nn.Dropout(dropout)
+        self.attn_pool = SpecAttentionPool2D(hidden, attn_hidden=attn_hidden)
+        self.fc1 = nn.Linear(hidden, mlp_hidden)
+        self.fc2 = nn.Linear(mlp_hidden, n_classes)
+
+    def forward(self, x):
+        # block1 with skip (identity since channels match after first conv)
+        z1 = self.block1(x)                     # [B,32,H,W]
+        z1 = z1 + 0  # identity skip (same shape)
+        z1p = self.pool1(z1)                    # [B,32,H/2,W/2]
+
+        # block2 with skip
+        z2 = self.block2(z1p)                   # [B,32,H/2,W/2]
+        z2 = z2 + z1p                           # residual add
+        z2p = self.pool2(z2)                    # [B,32,H/4,W/4]
+
+        # block3 (channels increase, no direct skip add)
+        z3 = self.block3(z2p)                   # [B,hidden,H/4,W/4]
+
+        z = self.dropout(z3)
+        h = self.attn_pool(z)
+        h = F.relu(self.fc1(h))
+        h = self.dropout(h)
+        logits = self.fc2(h)
+        return logits
