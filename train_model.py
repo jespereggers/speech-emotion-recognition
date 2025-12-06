@@ -81,6 +81,9 @@ def main():
             "--metrics_out", str(metrics_path),
             "--num_workers", "0",
         ])
+        # allow disabling pretrained for resnet variant
+        if model_name in ["spc_resnet_gaps"] and "--no_pretrained" in sys.argv:
+            cmd.append("--no_pretrained")
     else:
         print(f"Running training script: {script_name} (model_id={model_id})")
         # Pass through an explicit num_workers=0 to avoid multiprocessing issues in constrained envs
