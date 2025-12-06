@@ -31,6 +31,7 @@ TRAIN_MODULES = {
     "spc_cnn_lstm_gaps": ("torch_routes.train_spc_cnn_lstm_gaps", "--specs_dir"),
     "spc_resnet_gaps": ("torch_routes.train_spc_resnet_gaps", "--specs_dir"),
     "spc_cnndeep_gaps": ("torch_routes.train_spc_cnndeep_gaps", "--specs_dir"),
+    "spc_resnetsmall_gaps": ("torch_routes.train_spc_resnetsmall_gaps", "--specs_dir"),
 }
 
 
