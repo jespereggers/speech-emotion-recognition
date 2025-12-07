@@ -5,6 +5,7 @@ import importlib
 import json
 import re
 from pathlib import Path
+from typing import Optional
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 MODELS_DIR = PROJECT_ROOT / "models"
@@ -23,7 +24,7 @@ def resolve_predict_fn(model_name: str):
     return mod.run
 
 
-def find_embedding_path(base_id: str, emb_dir: Path, last_n: int | None):
+def find_embedding_path(base_id: str, emb_dir: Path, last_n: Optional[int]):
     candidates = sorted(emb_dir.glob(f"{base_id}*.pt"))
     for p in candidates:
         stem = p.stem
