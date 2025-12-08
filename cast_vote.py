@@ -9,9 +9,9 @@ from typing import Optional
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 MODELS_DIR = PROJECT_ROOT / "models"
-MIN_OVERALL_ACC = 0.5  # adjust to filter models by overall accuracy
-EPS_PRECISION = 1e-3   # floor to avoid zeroing classes
-MODEL_WEIGHT_KEY = "overall"  # which accuracy to use for model weighting ("overall" from benchmarks)
+MIN_OVERALL_ACC = 0.0        # minimum overall/balanced accuracy to include model
+EPS_PRECISION = 1e-3         # floor to avoid zeroing classes
+USE_CLASS_PRECISION = True   # if False, ignore per-class precision and only weight by model performance
 
 
 def load_meta(meta_path: Path):
@@ -67,8 +67,6 @@ def main():
     for model_dir in sorted(p for p in MODELS_DIR.iterdir() if p.is_dir()):
         if args.filter not in model_dir.name:
             continue
-        if "hbr" not in model_dir.name and "w2v" not in model_dir.name:
-            continue
         meta_path = model_dir / "meta.json"
         bench_path = model_dir / "benchmarks.json"
         bench_csv = model_dir / "bench.csv"
@@ -78,7 +76,12 @@ def main():
             meta = load_meta(meta_path)
         except Exception:
             continue
-        overall = meta.get("benchmarks", {}).get("accuracy", {}).get(MODEL_WEIGHT_KEY, None)
+        tm = meta.get("training_metrics", {}) or {}
+        overall = tm.get("test_balanced_accuracy")
+        if overall is None:
+            overall = tm.get("best_val_bal_acc")
+        if overall is None:
+            overall = meta.get("benchmarks", {}).get("accuracy", {}).get("overall")
         model_weight = overall if overall is not None else 1.0
         if overall is not None and overall < MIN_OVERALL_ACC:
             continue
@@ -138,10 +141,11 @@ def main():
             print(f"    {cls}: {val}")
             all_classes.add(cls)
 
-        # contribution: full probability vector weighted by per-class precision and model weight
+        # contribution: full probability vector weighted by per-class precision (optional) and model weight
         for cls, p in res.items():
             cls_prec = precisions.get(cls, EPS_PRECISION)
-            weighted = p * cls_prec * model_weight
+            weight = model_weight * (cls_prec if USE_CLASS_PRECISION else 1.0)
+            weighted = p * weight
             aggregated[cls] = aggregated.get(cls, 0.0) + weighted
             all_classes.add(cls)
 
@@ -173,8 +177,6 @@ def vote(sample_id: str, filter_substr: str) -> dict:
     for model_dir in sorted(p for p in MODELS_DIR.iterdir() if p.is_dir()):
         if filter_substr not in model_dir.name:
             continue
-        if "hbr" not in model_dir.name and "w2v" not in model_dir.name:
-            continue
         meta_path = model_dir / "meta.json"
         bench_path = model_dir / "benchmarks.json"
         bench_csv = model_dir / "bench.csv"
@@ -184,7 +186,12 @@ def vote(sample_id: str, filter_substr: str) -> dict:
             meta = load_meta(meta_path)
         except Exception:
             continue
-        overall = meta.get("benchmarks", {}).get("accuracy", {}).get("overall")
+        tm = meta.get("training_metrics", {}) or {}
+        overall = tm.get("test_balanced_accuracy")
+        if overall is None:
+            overall = tm.get("best_val_bal_acc")
+        if overall is None:
+            overall = meta.get("benchmarks", {}).get("accuracy", {}).get("overall")
         model_weight = overall if overall is not None else 1.0
         if overall is not None and overall < MIN_OVERALL_ACC:
             continue
@@ -230,10 +237,11 @@ def vote(sample_id: str, filter_substr: str) -> dict:
         except Exception:
             continue
 
-        # aggregate full probs weighted by class precision and model weight
+        # aggregate full probs weighted by class precision (optional) and model weight
         for cls, p in res.items():
             cls_prec = precisions.get(cls, EPS_PRECISION)
-            weighted = p * cls_prec * model_weight
+            weight = model_weight * (cls_prec if USE_CLASS_PRECISION else 1.0)
+            weighted = p * weight
             aggregated[cls] = aggregated.get(cls, 0.0) + weighted
             all_classes.update(res.keys())
     # normalize
