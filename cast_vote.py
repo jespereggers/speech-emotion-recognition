@@ -9,9 +9,10 @@ from typing import Optional
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 MODELS_DIR = PROJECT_ROOT / "models"
-MIN_OVERALL_ACC = 0.5  # adjust to filter models by overall accuracy
-EPS_PRECISION = 1e-3   # floor to avoid zeroing classes
-MODEL_WEIGHT_KEY = "overall"  # which accuracy to use for model weighting ("overall" from benchmarks)
+MIN_OVERALL_ACC = 0.0        # minimum overall accuracy to include model
+EPS_PRECISION = 1e-3         # floor to avoid zeroing classes
+MODEL_WEIGHT_KEY = "overall" # which accuracy to use for model weighting ("overall" from benchmarks)
+USE_CLASS_PRECISION = True   # if False, ignore per-class precision and only weight by model performance
 
 
 def load_meta(meta_path: Path):
@@ -136,10 +137,11 @@ def main():
             print(f"    {cls}: {val}")
             all_classes.add(cls)
 
-        # contribution: full probability vector weighted by per-class precision and model weight
+        # contribution: full probability vector weighted by per-class precision (optional) and model weight
         for cls, p in res.items():
             cls_prec = precisions.get(cls, EPS_PRECISION)
-            weighted = p * cls_prec * model_weight
+            weight = model_weight * (cls_prec if USE_CLASS_PRECISION else 1.0)
+            weighted = p * weight
             aggregated[cls] = aggregated.get(cls, 0.0) + weighted
             all_classes.add(cls)
 
@@ -226,10 +228,11 @@ def vote(sample_id: str, filter_substr: str) -> dict:
         except Exception:
             continue
 
-        # aggregate full probs weighted by class precision and model weight
+        # aggregate full probs weighted by class precision (optional) and model weight
         for cls, p in res.items():
             cls_prec = precisions.get(cls, EPS_PRECISION)
-            weighted = p * cls_prec * model_weight
+            weight = model_weight * (cls_prec if USE_CLASS_PRECISION else 1.0)
+            weighted = p * weight
             aggregated[cls] = aggregated.get(cls, 0.0) + weighted
             all_classes.update(res.keys())
     # normalize
