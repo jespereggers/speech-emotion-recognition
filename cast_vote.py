@@ -16,6 +16,7 @@ USE_CLASS_STATS = True        # if False, ignore per-class stats and only weight
 TOP_K = 2                     # blend only top-K classes per model
 CLASS_SMOOTH = 0.1            # smoothing for class weights
 MODEL_GAMMA = 1.5             # exponent for model weights to emphasize stronger models
+USE_FULL_PROBS = True         # if True, aggregate full probability vector; if False, top-K
 
 
 def load_meta(meta_path: Path):
@@ -152,6 +153,7 @@ def main():
             continue
 
         print(f"- {model_dir.name}:")
+        print(f"  model_weight (after gamma): {model_weight}")
         print("  per-class precision:")
         for cls, val in sorted(precisions.items()):
             print(f"    {cls}: {val}")
@@ -160,13 +162,14 @@ def main():
             print(f"    {cls}: {val}")
             all_classes.add(cls)
 
-        # contribution: top-K probs weighted by class weight and model weight
-        for cls, p in top_k_probs(res, TOP_K):
+        # contribution: probs weighted by class weight and model weight
+        items = res.items() if USE_FULL_PROBS else top_k_probs(res, TOP_K)
+        for cls, p in items:
             cls_w = class_weights.get(cls, EPS_PRECISION) if USE_CLASS_STATS else 1.0
             weight = model_weight * cls_w
             weighted = p * weight
             aggregated[cls] = aggregated.get(cls, 0.0) + weighted
-            all_classes.add(cls)
+        all_classes.update(res.keys())
 
     print("Done.")
     if aggregated:
