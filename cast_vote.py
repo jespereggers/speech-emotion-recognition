@@ -9,7 +9,7 @@ from typing import Optional
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 MODELS_DIR = PROJECT_ROOT / "models"
-MIN_OVERALL_ACC = 0.6         # minimum overall accuracy to include model
+MIN_OVERALL_ACC = 0.0         # minimum overall accuracy to include model
 EPS_PRECISION = 1e-3          # floor to avoid zeroing classes
 MODEL_WEIGHT_KEY = "overall"  # which accuracy to use for model weighting ("overall" from benchmarks)
 USE_CLASS_STATS = True        # if False, ignore per-class stats and only weight by model performance
@@ -17,6 +17,7 @@ TOP_K = 2                     # blend only top-K classes per model
 CLASS_SMOOTH = 0.1            # smoothing for class weights
 MODEL_GAMMA = 1.5             # exponent for model weights to emphasize stronger models
 USE_FULL_PROBS = True         # if True, aggregate full probability vector; if False, top-K
+TOP_MODEL_COUNT = 5           # only use top-N models by weight (0 = all)
 
 
 def load_meta(meta_path: Path):
@@ -83,6 +84,7 @@ def main():
     all_classes = set()
 
     print("Models (filtered) with per-class precision and predicted probs for sample:")
+    model_entries = []
     for model_dir in sorted(p for p in MODELS_DIR.iterdir() if p.is_dir()):
         if args.filter not in model_dir.name:
             continue
@@ -95,7 +97,12 @@ def main():
             meta = load_meta(meta_path)
         except Exception:
             continue
+        # pick best available weight metric
         overall = meta.get("benchmarks", {}).get("accuracy", {}).get(MODEL_WEIGHT_KEY, None)
+        if overall is None:
+            overall = meta.get("training_metrics", {}).get("test_balanced_accuracy", None)
+        if overall is None:
+            overall = meta.get("training_metrics", {}).get("best_val_bal_acc", None)
         model_weight = (overall if overall is not None else 1.0) ** MODEL_GAMMA
         if overall is not None and overall < MIN_OVERALL_ACC:
             continue
@@ -111,6 +118,13 @@ def main():
             w = 0.5 * p + 0.5 * r
             class_weights[cls] = max(w, EPS_PRECISION) * (1.0 + CLASS_SMOOTH) - CLASS_SMOOTH
 
+        model_entries.append((model_dir, meta, model_weight, class_weights, bench_csv))
+
+    # keep top models by weight
+    if TOP_MODEL_COUNT and len(model_entries) > TOP_MODEL_COUNT:
+        model_entries = sorted(model_entries, key=lambda x: x[2], reverse=True)[:TOP_MODEL_COUNT]
+
+    for model_dir, meta, model_weight, class_weights, bench_csv in model_entries:
         # find bench row
         target_row = None
         with bench_csv.open("r", encoding="utf-8") as f:
@@ -196,6 +210,7 @@ def vote(sample_id: str, filter_substr: str) -> dict:
     """
     aggregated = {}
     all_classes = set()
+    model_entries = []
     for model_dir in sorted(p for p in MODELS_DIR.iterdir() if p.is_dir()):
         if filter_substr not in model_dir.name:
             continue
@@ -223,6 +238,12 @@ def vote(sample_id: str, filter_substr: str) -> dict:
             r = recalls.get(cls, 0.0)
             w = 0.5 * p + 0.5 * r
             class_weights[cls] = max(w, EPS_PRECISION) * (1.0 + CLASS_SMOOTH) - CLASS_SMOOTH
+        model_entries.append((model_dir, meta, model_weight, class_weights, bench_csv))
+
+    if TOP_MODEL_COUNT and len(model_entries) > TOP_MODEL_COUNT:
+        model_entries = sorted(model_entries, key=lambda x: x[2], reverse=True)[:TOP_MODEL_COUNT]
+
+    for model_dir, meta, model_weight, class_weights, bench_csv in model_entries:
         # find bench row
         target_row = None
         with bench_csv.open("r", encoding="utf-8") as f:
