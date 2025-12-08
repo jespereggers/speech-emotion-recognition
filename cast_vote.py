@@ -10,7 +10,8 @@ from typing import Optional
 PROJECT_ROOT = Path(__file__).resolve().parent
 MODELS_DIR = PROJECT_ROOT / "models"
 MIN_OVERALL_ACC = 0.5  # adjust to filter models by overall accuracy
-MIN_PRECISION = 0.5    # adjust to filter models by per-class precision threshold
+EPS_PRECISION = 1e-3   # floor to avoid zeroing classes
+MODEL_WEIGHT_KEY = "overall"  # which accuracy to use for model weighting ("overall" from benchmarks)
 
 
 def load_meta(meta_path: Path):
@@ -75,15 +76,15 @@ def main():
             meta = load_meta(meta_path)
         except Exception:
             continue
-        overall = meta.get("benchmarks", {}).get("accuracy", {}).get("overall")
+        overall = meta.get("benchmarks", {}).get("accuracy", {}).get(MODEL_WEIGHT_KEY, None)
+        model_weight = overall if overall is not None else 1.0
         if overall is not None and overall < MIN_OVERALL_ACC:
             continue
         confusion = meta.get("benchmarks", {}).get("confusion", {})
         if not confusion:
             continue
         precisions = compute_precisions(confusion)
-        if any(v < MIN_PRECISION for v in precisions.values()):
-            continue
+        precisions = {k: max(v, EPS_PRECISION) for k, v in precisions.items()}
 
         # find bench row
         target_row = None
@@ -135,14 +136,12 @@ def main():
             print(f"    {cls}: {val}")
             all_classes.add(cls)
 
-        # contribution from top prediction weighted by its precision
-        if res:
-            top_cls = max(res, key=res.get)
-            top_prob = res[top_cls]
-            cls_prec = precisions.get(top_cls, 0.0)
-            weighted = top_prob * cls_prec
-            aggregated[top_cls] = aggregated.get(top_cls, 0.0) + weighted
-            all_classes.add(top_cls)
+        # contribution: full probability vector weighted by per-class precision and model weight
+        for cls, p in res.items():
+            cls_prec = precisions.get(cls, EPS_PRECISION)
+            weighted = p * cls_prec * model_weight
+            aggregated[cls] = aggregated.get(cls, 0.0) + weighted
+            all_classes.add(cls)
 
     print("Done.")
     if aggregated:
@@ -165,7 +164,7 @@ if __name__ == "__main__":
 def vote(sample_id: str, filter_substr: str) -> dict:
     """
     Return normalized aggregated probabilities for a sample_id using models whose ids contain filter_substr.
-    Skips models without confusion/benchmarks or with zero precision in any class.
+    Skips models without confusion/benchmarks or below the overall accuracy threshold.
     """
     aggregated = {}
     all_classes = set()
@@ -181,12 +180,15 @@ def vote(sample_id: str, filter_substr: str) -> dict:
             meta = load_meta(meta_path)
         except Exception:
             continue
+        overall = meta.get("benchmarks", {}).get("accuracy", {}).get("overall")
+        model_weight = overall if overall is not None else 1.0
+        if overall is not None and overall < MIN_OVERALL_ACC:
+            continue
         confusion = meta.get("benchmarks", {}).get("confusion", {})
         if not confusion:
             continue
         precisions = compute_precisions(confusion)
-        if any(v == 0.0 for v in precisions.values()):
-            continue
+        precisions = {k: max(v, EPS_PRECISION) for k, v in precisions.items()}
         # find bench row
         target_row = None
         with bench_csv.open("r", encoding="utf-8") as f:
@@ -224,13 +226,11 @@ def vote(sample_id: str, filter_substr: str) -> dict:
         except Exception:
             continue
 
-        # aggregate top prediction weighted by its precision
-        if res:
-            top_cls = max(res, key=res.get)
-            top_prob = res[top_cls]
-            cls_prec = precisions.get(top_cls, 0.0)
-            weighted = top_prob * cls_prec
-            aggregated[top_cls] = aggregated.get(top_cls, 0.0) + weighted
+        # aggregate full probs weighted by class precision and model weight
+        for cls, p in res.items():
+            cls_prec = precisions.get(cls, EPS_PRECISION)
+            weighted = p * cls_prec * model_weight
+            aggregated[cls] = aggregated.get(cls, 0.0) + weighted
             all_classes.update(res.keys())
     # normalize
     probs = {cls: aggregated.get(cls, 0.0) for cls in all_classes}
