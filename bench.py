@@ -85,16 +85,9 @@ def bench(model_id: str, bench_csv: Optional[str] = None):
     bench_rows = read_bench_csv(bench_source) if external_bench else load_bench_rows(model_id)
     bench_ids = {row["id"]: row["label"] for row in bench_rows}
     labels = sorted(set(bench_ids.values()))
-    predict_fn = resolve_predict_fn(model_name)
-
-    results = {}
 
     if model_name == "weighted_voter":
-        # custom voting over bench.csv using cast_vote probabilities
         from cast_vote import vote
-        bench_rows = load_bench_rows(model_id)
-        bench_ids = {row["id"]: row["label"] for row in bench_rows}
-        labels = sorted(set(bench_ids.values()))
         results = {}
         dataset_filter = meta.get("dataset", "")
         for row in bench_rows:
@@ -103,7 +96,6 @@ def bench(model_id: str, bench_csv: Optional[str] = None):
             if not probs:
                 results[sid] = {"error": "no vote"}
                 continue
-            # ensure only labels considered
             filtered = {k: float(v) for k, v in probs.items() if k in labels}
             if not filtered:
                 results[sid] = {"error": "no matching labels"}
@@ -113,7 +105,6 @@ def bench(model_id: str, bench_csv: Optional[str] = None):
                 for k in filtered:
                     filtered[k] /= s
             results[sid] = filtered
-        # compute confusion/accuracy
         id_to_label = bench_ids
         cm = {t: {p: 0 for p in labels} for t in labels}
         total = 0
@@ -148,6 +139,10 @@ def bench(model_id: str, bench_csv: Optional[str] = None):
         print(f"Wrote benchmarks to {out_path}")
         print(json.dumps({"accuracy": acc}, indent=2))
         return
+
+    predict_fn = resolve_predict_fn(model_name)
+
+    results = {}
 
     if model_name == "1d_cnn_gaps_ft":
         # end-to-end model: run directly on WAVs listed in bench.csv

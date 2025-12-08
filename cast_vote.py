@@ -9,6 +9,8 @@ from typing import Optional
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 MODELS_DIR = PROJECT_ROOT / "models"
+MIN_OVERALL_ACC = 0.5  # adjust to filter models by overall accuracy
+MIN_PRECISION = 0.5    # adjust to filter models by per-class precision threshold
 
 
 def load_meta(meta_path: Path):
@@ -73,11 +75,14 @@ def main():
             meta = load_meta(meta_path)
         except Exception:
             continue
+        overall = meta.get("benchmarks", {}).get("accuracy", {}).get("overall")
+        if overall is not None and overall < MIN_OVERALL_ACC:
+            continue
         confusion = meta.get("benchmarks", {}).get("confusion", {})
         if not confusion:
             continue
         precisions = compute_precisions(confusion)
-        if any(v == 0.0 for v in precisions.values()):
+        if any(v < MIN_PRECISION for v in precisions.values()):
             continue
 
         # find bench row
@@ -233,3 +238,4 @@ def vote(sample_id: str, filter_substr: str) -> dict:
     if total > 0:
         probs = {cls: val / total for cls, val in probs.items()}
     return probs
+from typing import Optional
