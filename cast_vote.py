@@ -57,6 +57,8 @@ def main():
     parser.add_argument("filter", help="Substring to match in model_id (case-sensitive)")
     args = parser.parse_args()
 
+    aggregated = {}
+
     print("Models (filtered) with per-class precision and predicted probs for sample:")
     for model_dir in sorted(p for p in MODELS_DIR.iterdir() if p.is_dir()):
         if args.filter not in model_dir.name:
@@ -126,7 +128,19 @@ def main():
         for cls, val in sorted(res.items()):
             print(f"    {cls}: {val}")
 
+        # contribution from top prediction weighted by its precision
+        if res:
+            top_cls = max(res, key=res.get)
+            top_prob = res[top_cls]
+            cls_prec = precisions.get(top_cls, 0.0)
+            weighted = top_prob * cls_prec
+            aggregated[top_cls] = aggregated.get(top_cls, 0.0) + weighted
+
     print("Done.")
+    if aggregated:
+        print("\nAggregated top-prediction * class-precision per class:")
+        for cls, val in sorted(aggregated.items()):
+            print(f"  {cls}: {val}")
 
 
 if __name__ == "__main__":
