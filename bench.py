@@ -89,6 +89,66 @@ def bench(model_id: str, bench_csv: Optional[str] = None):
 
     results = {}
 
+    if model_name == "weighted_voter":
+        # custom voting over bench.csv using cast_vote probabilities
+        from cast_vote import vote
+        bench_rows = load_bench_rows(model_id)
+        bench_ids = {row["id"]: row["label"] for row in bench_rows}
+        labels = sorted(set(bench_ids.values()))
+        results = {}
+        dataset_filter = meta.get("dataset", "")
+        for row in bench_rows:
+            sid = row["id"]
+            probs = vote(sid, dataset_filter)
+            if not probs:
+                results[sid] = {"error": "no vote"}
+                continue
+            # ensure only labels considered
+            filtered = {k: float(v) for k, v in probs.items() if k in labels}
+            if not filtered:
+                results[sid] = {"error": "no matching labels"}
+                continue
+            s = sum(filtered.values())
+            if s > 0:
+                for k in filtered:
+                    filtered[k] /= s
+            results[sid] = filtered
+        # compute confusion/accuracy
+        id_to_label = bench_ids
+        cm = {t: {p: 0 for p in labels} for t in labels}
+        total = 0
+        correct = 0
+        for sid, preds in results.items():
+            if "error" in preds:
+                continue
+            true_label = id_to_label.get(sid)
+            if true_label not in labels:
+                continue
+            pred_label = max(preds, key=preds.get)
+            if pred_label not in labels:
+                continue
+            cm[true_label][pred_label] += 1
+            total += 1
+            if pred_label == true_label:
+                correct += 1
+        acc = {}
+        for t in labels:
+            row_total = sum(cm[t].values())
+            acc[t] = (cm[t][t] / row_total) if row_total else 0.0
+        acc["overall"] = (correct / total) if total else 0.0
+        out_path = MODELS_DIR / model_id / "benchmarks.json"
+        with out_path.open("w", encoding="utf-8") as f:
+            json.dump(results, f, ensure_ascii=False, indent=2)
+        meta.setdefault("benchmarks", {})
+        meta["benchmarks"]["confusion"] = cm
+        meta["benchmarks"]["accuracy"] = acc
+        meta_path = MODELS_DIR / model_id / "meta.json"
+        with meta_path.open("w", encoding="utf-8") as f:
+            json.dump(meta, f, ensure_ascii=False, indent=2)
+        print(f"Wrote benchmarks to {out_path}")
+        print(json.dumps({"accuracy": acc}, indent=2))
+        return
+
     if model_name == "1d_cnn_gaps_ft":
         # end-to-end model: run directly on WAVs listed in bench.csv
         for row in bench_rows:

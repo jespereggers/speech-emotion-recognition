@@ -58,6 +58,7 @@ def main():
     args = parser.parse_args()
 
     aggregated = {}
+    all_classes = set()
 
     print("Models (filtered) with per-class precision and predicted probs for sample:")
     for model_dir in sorted(p for p in MODELS_DIR.iterdir() if p.is_dir()):
@@ -127,6 +128,7 @@ def main():
         print("  predicted probabilities:")
         for cls, val in sorted(res.items()):
             print(f"    {cls}: {val}")
+            all_classes.add(cls)
 
         # contribution from top prediction weighted by its precision
         if res:
@@ -135,13 +137,99 @@ def main():
             cls_prec = precisions.get(top_cls, 0.0)
             weighted = top_prob * cls_prec
             aggregated[top_cls] = aggregated.get(top_cls, 0.0) + weighted
+            all_classes.add(top_cls)
 
     print("Done.")
     if aggregated:
         print("\nAggregated top-prediction * class-precision per class:")
-        for cls, val in sorted(aggregated.items()):
+        for cls in sorted(all_classes):
+            val = aggregated.get(cls, 0.0)
             print(f"  {cls}: {val}")
+        total = sum(aggregated.get(cls, 0.0) for cls in all_classes)
+        if total > 0:
+            print("\nNormalized aggregated probabilities:")
+            for cls in sorted(all_classes):
+                val = aggregated.get(cls, 0.0) / total
+                print(f"  {cls}: {val}")
 
 
 if __name__ == "__main__":
     main()
+
+# ------------ Library API ------------
+def vote(sample_id: str, filter_substr: str) -> dict:
+    """
+    Return normalized aggregated probabilities for a sample_id using models whose ids contain filter_substr.
+    Skips models without confusion/benchmarks or with zero precision in any class.
+    """
+    aggregated = {}
+    all_classes = set()
+    for model_dir in sorted(p for p in MODELS_DIR.iterdir() if p.is_dir()):
+        if filter_substr not in model_dir.name:
+            continue
+        meta_path = model_dir / "meta.json"
+        bench_path = model_dir / "benchmarks.json"
+        bench_csv = model_dir / "bench.csv"
+        if not (meta_path.exists() and bench_path.exists() and bench_csv.exists()):
+            continue
+        try:
+            meta = load_meta(meta_path)
+        except Exception:
+            continue
+        confusion = meta.get("benchmarks", {}).get("confusion", {})
+        if not confusion:
+            continue
+        precisions = compute_precisions(confusion)
+        if any(v == 0.0 for v in precisions.values()):
+            continue
+        # find bench row
+        target_row = None
+        with bench_csv.open("r", encoding="utf-8") as f:
+            reader = csv.DictReader(f)
+            for row in reader:
+                if row.get("id") == sample_id:
+                    target_row = row
+                    break
+        if target_row is None:
+            continue
+        model_name = meta.get("model_name")
+        if not model_name:
+            continue
+        try:
+            predict_fn = resolve_predict_fn(model_name)
+        except Exception:
+            continue
+        # resolve input path
+        if model_name == "1d_cnn_gaps_ft":
+            inp_path = Path(target_row["filepath"]).resolve()
+        else:
+            emb_dir = meta.get("embeddings_dir") or (f"internal_data/embeddings/{meta['encoder_name']}" if meta.get("encoder_name") else None)
+            if not emb_dir:
+                continue
+            emb_path = (PROJECT_ROOT / emb_dir).resolve()
+            if not emb_path.exists():
+                continue
+            last_n = meta.get("encoder_config", {}).get("last_n")
+            base_id = sample_id.split("_seg")[0]
+            inp_path = find_embedding_path(base_id, emb_path, last_n)
+            if inp_path is None:
+                continue
+        try:
+            res = predict_fn(model_dir.name, str(inp_path))
+        except Exception:
+            continue
+
+        # aggregate top prediction weighted by its precision
+        if res:
+            top_cls = max(res, key=res.get)
+            top_prob = res[top_cls]
+            cls_prec = precisions.get(top_cls, 0.0)
+            weighted = top_prob * cls_prec
+            aggregated[top_cls] = aggregated.get(top_cls, 0.0) + weighted
+            all_classes.update(res.keys())
+    # normalize
+    probs = {cls: aggregated.get(cls, 0.0) for cls in all_classes}
+    total = sum(probs.values())
+    if total > 0:
+        probs = {cls: val / total for cls, val in probs.items()}
+    return probs
