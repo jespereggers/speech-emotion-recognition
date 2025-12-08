@@ -9,10 +9,13 @@ from typing import Optional
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 MODELS_DIR = PROJECT_ROOT / "models"
-MIN_OVERALL_ACC = 0.0        # minimum overall accuracy to include model
-EPS_PRECISION = 1e-3         # floor to avoid zeroing classes
-MODEL_WEIGHT_KEY = "overall" # which accuracy to use for model weighting ("overall" from benchmarks)
-USE_CLASS_PRECISION = True   # if False, ignore per-class precision and only weight by model performance
+MIN_OVERALL_ACC = 0.6         # minimum overall accuracy to include model
+EPS_PRECISION = 1e-3          # floor to avoid zeroing classes
+MODEL_WEIGHT_KEY = "overall"  # which accuracy to use for model weighting ("overall" from benchmarks)
+USE_CLASS_STATS = True        # if False, ignore per-class stats and only weight by model performance
+TOP_K = 2                     # blend only top-K classes per model
+CLASS_SMOOTH = 0.1            # smoothing for class weights
+MODEL_GAMMA = 1.5             # exponent for model weights to emphasize stronger models
 
 
 def load_meta(meta_path: Path):
@@ -55,6 +58,20 @@ def compute_precisions(confusion: dict):
     return precisions
 
 
+def compute_recalls(confusion: dict):
+    recalls = {}
+    for true_lbl, preds in confusion.items():
+        total = sum(preds.values())
+        tp = preds.get(true_lbl, 0)
+        recalls[true_lbl] = (tp / total) if total > 0 else 0.0
+    return recalls
+
+
+def top_k_probs(prob_dict: dict, k: int):
+    items = sorted(prob_dict.items(), key=lambda kv: kv[1], reverse=True)
+    return items[:k] if k > 0 else items
+
+
 def main():
     parser = argparse.ArgumentParser(description="Predict for a sample id and show per-class precision/probs for matching models.")
     parser.add_argument("sample_id", help="Sample id (must exist in bench.csv of the model)")
@@ -78,14 +95,20 @@ def main():
         except Exception:
             continue
         overall = meta.get("benchmarks", {}).get("accuracy", {}).get(MODEL_WEIGHT_KEY, None)
-        model_weight = overall if overall is not None else 1.0
+        model_weight = (overall if overall is not None else 1.0) ** MODEL_GAMMA
         if overall is not None and overall < MIN_OVERALL_ACC:
             continue
         confusion = meta.get("benchmarks", {}).get("confusion", {})
         if not confusion:
             continue
         precisions = compute_precisions(confusion)
-        precisions = {k: max(v, EPS_PRECISION) for k, v in precisions.items()}
+        recalls = compute_recalls(confusion)
+        class_weights = {}
+        for cls in set(list(precisions.keys()) + list(recalls.keys())):
+            p = precisions.get(cls, 0.0)
+            r = recalls.get(cls, 0.0)
+            w = 0.5 * p + 0.5 * r
+            class_weights[cls] = max(w, EPS_PRECISION) * (1.0 + CLASS_SMOOTH) - CLASS_SMOOTH
 
         # find bench row
         target_row = None
@@ -137,10 +160,10 @@ def main():
             print(f"    {cls}: {val}")
             all_classes.add(cls)
 
-        # contribution: full probability vector weighted by per-class precision (optional) and model weight
-        for cls, p in res.items():
-            cls_prec = precisions.get(cls, EPS_PRECISION)
-            weight = model_weight * (cls_prec if USE_CLASS_PRECISION else 1.0)
+        # contribution: top-K probs weighted by class weight and model weight
+        for cls, p in top_k_probs(res, TOP_K):
+            cls_w = class_weights.get(cls, EPS_PRECISION) if USE_CLASS_STATS else 1.0
+            weight = model_weight * cls_w
             weighted = p * weight
             aggregated[cls] = aggregated.get(cls, 0.0) + weighted
             all_classes.add(cls)
@@ -182,15 +205,21 @@ def vote(sample_id: str, filter_substr: str) -> dict:
             meta = load_meta(meta_path)
         except Exception:
             continue
-        overall = meta.get("benchmarks", {}).get("accuracy", {}).get("overall")
-        model_weight = overall if overall is not None else 1.0
+        overall = meta.get("benchmarks", {}).get("accuracy", {}).get(MODEL_WEIGHT_KEY, None)
+        model_weight = (overall if overall is not None else 1.0) ** MODEL_GAMMA
         if overall is not None and overall < MIN_OVERALL_ACC:
             continue
         confusion = meta.get("benchmarks", {}).get("confusion", {})
         if not confusion:
             continue
         precisions = compute_precisions(confusion)
-        precisions = {k: max(v, EPS_PRECISION) for k, v in precisions.items()}
+        recalls = compute_recalls(confusion)
+        class_weights = {}
+        for cls in set(list(precisions.keys()) + list(recalls.keys())):
+            p = precisions.get(cls, 0.0)
+            r = recalls.get(cls, 0.0)
+            w = 0.5 * p + 0.5 * r
+            class_weights[cls] = max(w, EPS_PRECISION) * (1.0 + CLASS_SMOOTH) - CLASS_SMOOTH
         # find bench row
         target_row = None
         with bench_csv.open("r", encoding="utf-8") as f:
@@ -228,13 +257,13 @@ def vote(sample_id: str, filter_substr: str) -> dict:
         except Exception:
             continue
 
-        # aggregate full probs weighted by class precision (optional) and model weight
-        for cls, p in res.items():
-            cls_prec = precisions.get(cls, EPS_PRECISION)
-            weight = model_weight * (cls_prec if USE_CLASS_PRECISION else 1.0)
+        # aggregate top-K probs weighted by class weight and model weight
+        for cls, p in top_k_probs(res, TOP_K):
+            cls_w = class_weights.get(cls, EPS_PRECISION) if USE_CLASS_STATS else 1.0
+            weight = model_weight * cls_w
             weighted = p * weight
             aggregated[cls] = aggregated.get(cls, 0.0) + weighted
-            all_classes.update(res.keys())
+        all_classes.update(res.keys())
     # normalize
     probs = {cls: aggregated.get(cls, 0.0) for cls in all_classes}
     total = sum(probs.values())
