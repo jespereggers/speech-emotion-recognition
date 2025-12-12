@@ -174,6 +174,109 @@ class SequenceAttentionPool1D(nn.Module):
         return out
 
 
+class SpecResnetLSTMGAPS(nn.Module):
+    """
+    ResNet-style spectrogram trunk -> BiLSTM over time axis -> attention pooling -> MLP head.
+    Designed to combine the stable deep residual backbone of SpecResnetGAPS with
+    explicit temporal modeling, while keeping the rest comparable.
+    Input: log-mel spectrograms [B, 1, H, W].
+    """
+    def __init__(
+        self,
+        n_classes: int,
+        attn_hidden: int = 128,
+        mlp_hidden: int = 128,
+        lstm_hidden: int = 128,
+        pretrained: bool = False,
+        dropout: float = 0.3,
+    ):
+        super().__init__()
+
+        if _HAS_TORCHVISION:
+            try:
+                from torchvision.models import ResNet18_Weights
+                weights = ResNet18_Weights.DEFAULT if pretrained else None
+                backbone = resnet18(weights=weights)
+            except Exception:
+                backbone = resnet18(pretrained=pretrained)
+        else:
+            backbone = None
+
+        self.use_tv = _HAS_TORCHVISION and backbone is not None
+
+        if self.use_tv:
+            conv1 = backbone.conv1
+            new_conv1 = nn.Conv2d(
+                1,
+                conv1.out_channels,
+                kernel_size=conv1.kernel_size,
+                stride=conv1.stride,
+                padding=conv1.padding,
+                bias=False,
+            )
+            with torch.no_grad():
+                if conv1.weight.shape[1] == 3:
+                    new_conv1.weight[:] = conv1.weight.mean(dim=1, keepdim=True)
+                else:
+                    new_conv1.weight[:] = conv1.weight
+            backbone.conv1 = new_conv1
+
+            self.stem = nn.Sequential(
+                backbone.conv1,
+                backbone.bn1,
+                backbone.relu,
+                backbone.maxpool,
+                backbone.layer1,
+                backbone.layer2,
+                backbone.layer3,
+                backbone.layer4,
+            )
+            feat_channels = backbone.fc.in_features  # 512
+        else:
+            self.stem = nn.Sequential(
+                nn.Conv2d(1, 32, 3, padding=1), nn.BatchNorm2d(32), nn.ReLU(), nn.MaxPool2d(2),
+                nn.Conv2d(32, 64, 3, padding=1), nn.BatchNorm2d(64), nn.ReLU(), nn.MaxPool2d(2),
+                nn.Conv2d(64, 128, 3, padding=1), nn.BatchNorm2d(128), nn.ReLU(),
+            )
+            feat_channels = 128
+
+        self.dropout = nn.Dropout(dropout)
+        self.lstm = nn.LSTM(
+            input_size=feat_channels,
+            hidden_size=lstm_hidden,
+            num_layers=1,
+            batch_first=True,
+            bidirectional=True,
+        )
+        self.pool = SequenceAttentionPool1D(dim=2 * lstm_hidden, attn_hidden=attn_hidden)
+        self.fc1 = nn.Linear(2 * lstm_hidden, mlp_hidden)
+        self.fc2 = nn.Linear(mlp_hidden, n_classes)
+
+    def forward(self, x):
+        z = self.stem(x)          # [B, C, H', W']
+        z = self.dropout(z)
+        z = z.mean(dim=2)         # collapse frequency -> [B, C, W']
+        seq = z.transpose(1, 2)   # [B, W', C]
+        seq_out, _ = self.lstm(seq)  # [B, W', 2*lstm_hidden]
+        seq_out = self.dropout(seq_out)
+        h = self.pool(seq_out)    # [B, 2*lstm_hidden]
+        h = F.relu(self.fc1(h))
+        h = self.dropout(h)
+        logits = self.fc2(h)
+        return logits
+
+    @torch.no_grad()
+    def pooled_forward(self, x):
+        z = self.stem(x)
+        z = self.dropout(z)
+        z = z.mean(dim=2)
+        seq = z.transpose(1, 2)
+        seq_out, _ = self.lstm(seq)
+        seq_out = self.dropout(seq_out)
+        h = self.pool(seq_out)
+        return h
+
+
 class SpecCNNLSTMGAPS(nn.Module):
     """
     CNN trunk over spectrograms -> BiLSTM over time axis -> attention pooling -> MLP head.

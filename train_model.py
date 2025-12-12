@@ -31,6 +31,7 @@ TRAIN_MODULES = {
     "spc_cnnres_gaps": ("torch_routes.train_spc_cnnres_gaps", "--specs_dir"),
     "spc_cnn_lstm_gaps": ("torch_routes.train_spc_cnn_lstm_gaps", "--specs_dir"),
     "spc_resnet_gaps": ("torch_routes.train_spc_resnet_gaps", "--specs_dir"),
+    "spc_resnet_lstm_gaps": ("torch_routes.train_spc_resnet_lstm_gaps", "--specs_dir"),
     "spc_cnndeep_gaps": ("torch_routes.train_spc_cnndeep_gaps", "--specs_dir"),
     "spc_resnetsmall_gaps": ("torch_routes.train_spc_resnetsmall_gaps", "--specs_dir"),
 }
@@ -82,8 +83,8 @@ def main():
             "--metrics_out", str(metrics_path),
             "--num_workers", "0",
         ])
-        # allow disabling pretrained for resnet variant
-        if model_name in ["spc_resnet_gaps"] and "--no_pretrained" in sys.argv:
+        # allow disabling pretrained for resnet variants
+        if model_name in ["spc_resnet_gaps", "spc_resnet_lstm_gaps"] and "--no_pretrained" in sys.argv:
             cmd.append("--no_pretrained")
     else:
         print(f"Running training script: {script_name} (model_id={model_id})")
