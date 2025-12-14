@@ -1,0 +1,12 @@
+The upcoming test will subsequently play few-second-clips of voices, each speaking in one of these six emotions:
+1. Angry
+2. Disgusted
+3. Happy
+4. Sad
+5. Neutral
+6. Fearful
+
+Please write all options down and keep in your view.
+
+Before every clip, a voice will announce its according number. For every number, write down the emotion you find most plausible.
+This is reccomended to be written on a digital document, for instance your phone - in whatever format or app you like. The only requirement is every clip number being linked to one emotion!
