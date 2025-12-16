@@ -24,16 +24,17 @@ def main() -> int:
             print(f"Error: expected columns 'id' and 'label', got: {reader.fieldnames}", file=sys.stderr)
             return 1
 
+        i = 0
         for row in reader:
             sid = (row.get("id") or "").strip()
             label = (row.get("label") or "").strip()
             if not sid and not label:
                 continue
-            print(f"{sid},{label}")
+            i += 1
+            print(f"{i}: {label}")
 
     return 0
 
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
