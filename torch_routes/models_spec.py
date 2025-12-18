@@ -383,6 +383,46 @@ class SpecCNNDeepGAPS(nn.Module):
         return logits
 
 
+class SpecCNNMidGAPS(nn.Module):
+    """
+    Medium-depth plain CNN with attention pooling (GAPS) and MLP head.
+
+    This is intended to be as close as possible to SpecCNNGAPS, but with a deeper
+    convolutional stem (n=8 conv layers instead of 3) while keeping pooling,
+    channel widths, dropout, and head identical.
+    """
+    def __init__(self, n_classes: int, hidden: int = 128, mlp_hidden: int = 128, dropout: float = 0.3, attn_hidden: int = 128):
+        super().__init__()
+        self.stem = nn.Sequential(
+            # stage 1 (keep first pool position)
+            nn.Conv2d(1, 32, 3, padding=1), nn.BatchNorm2d(32), nn.ReLU(),
+            nn.Conv2d(32, 32, 3, padding=1), nn.BatchNorm2d(32), nn.ReLU(),
+            nn.MaxPool2d(2),
+            # stage 2 (keep second pool position)
+            nn.Conv2d(32, hidden, 3, padding=1), nn.BatchNorm2d(hidden), nn.ReLU(),
+            nn.Conv2d(hidden, hidden, 3, padding=1), nn.BatchNorm2d(hidden), nn.ReLU(),
+            nn.Conv2d(hidden, hidden, 3, padding=1), nn.BatchNorm2d(hidden), nn.ReLU(),
+            nn.MaxPool2d(2),
+            # stage 3 (no extra pooling vs SpecCNNGAPS)
+            nn.Conv2d(hidden, hidden, 3, padding=1), nn.BatchNorm2d(hidden), nn.ReLU(),
+            nn.Conv2d(hidden, hidden, 3, padding=1), nn.BatchNorm2d(hidden), nn.ReLU(),
+            nn.Conv2d(hidden, hidden, 3, padding=1), nn.BatchNorm2d(hidden), nn.ReLU(),
+        )
+        self.dropout = nn.Dropout(dropout)
+        self.pool = SpecAttentionPool2D(hidden, attn_hidden=attn_hidden)
+        self.fc1 = nn.Linear(hidden, mlp_hidden)
+        self.fc2 = nn.Linear(mlp_hidden, n_classes)
+
+    def forward(self, x):
+        z = self.stem(x)
+        z = self.dropout(z)
+        h = self.pool(z)
+        h = F.relu(self.fc1(h))
+        h = self.dropout(h)
+        logits = self.fc2(h)
+        return logits
+
+
 class SpecCNNResGAPS(nn.Module):
     """
     Shallow (3-block) CNN with residual-style skips between blocks, attention pooling, and MLP head.

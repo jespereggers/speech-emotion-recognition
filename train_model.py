@@ -28,6 +28,7 @@ TRAIN_MODULES = {
     "1d_mlp_gap": ("torch_routes.train_1d_mlp_gap", "--embeddings_dir"),
     "spc_cnn_gap": ("torch_routes.train_spc_cnn_gap", "--specs_dir"),
     "spc_cnn_gaps": ("torch_routes.train_spc_cnn_gaps", "--specs_dir"),
+    "spc_cnnmid_gaps": ("torch_routes.train_spc_cnnmid_gaps", "--specs_dir"),
     "spc_cnnres_gaps": ("torch_routes.train_spc_cnnres_gaps", "--specs_dir"),
     "spc_cnn_lstm_gaps": ("torch_routes.train_spc_cnn_lstm_gaps", "--specs_dir"),
     "spc_resnet_gaps": ("torch_routes.train_spc_resnet_gaps", "--specs_dir"),

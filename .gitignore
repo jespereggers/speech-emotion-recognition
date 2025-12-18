@@ -20,6 +20,8 @@ wav2vec2_checkpoints/
 
 # Data
 *.npy
+*.png
+*.json
 *.wav
 *.mp3
 *.flac
