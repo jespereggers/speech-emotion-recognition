@@ -12,8 +12,10 @@ import random
 
 # This script lives in human/, so the project root is the parent directory.
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-SOURCE_INDEX = PROJECT_ROOT / "internal_data" / "index.csv"
+SOURCE_MANIFEST = PROJECT_ROOT / "internal_data" / "manifest.csv"
+SOURCE_BENCH = PROJECT_ROOT / "internal_data" / "bench.csv"
 HUMAN_ROOT = PROJECT_ROOT / "human"
+DEFAULT_N = 60
 
 
 def _read_csv_rows(path: Path) -> Tuple[List[Dict[str, str]], List[str]]:
@@ -29,6 +31,21 @@ def _read_csv_rows(path: Path) -> Tuple[List[Dict[str, str]], List[str]]:
     missing = sorted(required - set(fieldnames))
     if missing:
         raise ValueError(f"Expected columns {sorted(required)} in {path}, missing: {missing} (got: {fieldnames})")
+    return rows, fieldnames
+
+
+def _load_source_rows() -> Tuple[List[Dict[str, str]], List[str]]:
+    rows_m, fields_m = _read_csv_rows(SOURCE_MANIFEST)
+    rows_b, fields_b = _read_csv_rows(SOURCE_BENCH)
+
+    fieldnames = list(fields_m)
+    for f in fields_b:
+        if f not in fieldnames:
+            fieldnames.append(f)
+
+    rows = list(rows_m) + list(rows_b)
+    if not rows:
+        raise ValueError("No rows found in manifest.csv + bench.csv")
     return rows, fieldnames
 
 
@@ -54,9 +71,9 @@ def _validate_name(name: str) -> str:
 
 def _resolve_index_wav_path(row: Dict[str, str]) -> Optional[Path]:
     """
-    Best-effort resolution of the audio path referenced by an index row.
+    Best-effort resolution of the audio path referenced by a manifest/bench row.
 
-    Index rows typically contain filepath values like:
+    Rows typically contain filepath values like:
       /internal_data/normalized/<id>.wav
 
     Some CSVs may contain absolute paths from another machine (e.g. /pfs/.../internal_data/...).
@@ -301,26 +318,25 @@ def _sample_balanced(rows: List[Dict[str, str]], total: int, seed: int) -> Tuple
 def main() -> int:
     p = argparse.ArgumentParser(
         description=(
-            "Create a balanced randomized subset of internal_data/index.csv for human evaluation "
+            "Create a balanced randomized subset of internal_data/manifest.csv + internal_data/bench.csv for human evaluation "
             "(balanced per emotion, and as balanced as possible per dataset)."
         )
     )
     p.add_argument("name", help="Output folder name (stored in human/<name>/bench.csv)")
-    p.add_argument("n", type=int, help="Number of rows to sample (must be divisible by the number of labels)")
     args = p.parse_args()
 
     try:
         name = _validate_name(args.name)
-        rows, fieldnames = _read_csv_rows(SOURCE_INDEX)
+        rows, fieldnames = _load_source_rows()
         seed = int.from_bytes(os.urandom(8), "big")
-        subset, label_counts, ds_counts, label_ds_counts, stats = _sample_balanced(rows, int(args.n), seed=seed)
+        subset, label_counts, ds_counts, label_ds_counts, stats = _sample_balanced(rows, int(DEFAULT_N), seed=seed)
 
         out_path = HUMAN_ROOT / name / "bench.csv"
         _write_csv_rows(out_path, subset, fieldnames)
 
-        print(f"Wrote {len(subset)} rows to {out_path}")
+        print(f"Wrote {len(subset)} rows to {out_path} (n={DEFAULT_N})")
         print(f"Seed: {seed}")
-        print("Source: internal_data/index.csv")
+        print("Source: internal_data/manifest.csv + internal_data/bench.csv")
         print(f"Usable rows: {stats['usable_rows']} (missing_audio={stats['missing_audio']}, duplicate_ids={stats['duplicate_ids']})")
         print("Counts per label:")
         for lbl in sorted(label_counts.keys()):
