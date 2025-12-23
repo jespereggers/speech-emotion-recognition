@@ -17,7 +17,7 @@ import numpy as np  # noqa: E402
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent
-HUMAN_DIR = PROJECT_ROOT / "human"
+HUMAN_DIR = PROJECT_ROOT
 
 
 def main() -> int:

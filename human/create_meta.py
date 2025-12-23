@@ -10,7 +10,7 @@ from typing import Dict, List, Optional, Tuple
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent
-HUMAN_DIR = PROJECT_ROOT / "human"
+HUMAN_DIR = PROJECT_ROOT
 
 
 CANONICAL_LABELS = ["angry", "disgust", "fearful", "happy", "neutral", "sad"]
