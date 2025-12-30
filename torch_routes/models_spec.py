@@ -1,3 +1,4 @@
+import math
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -319,6 +320,80 @@ class SpecCNNLSTMGAPS(nn.Module):
         h = self.dropout(h)
         logits = self.fc2(h)
         return logits
+
+
+class SpecCNNTRNSGAPS(nn.Module):
+    """
+    CNN trunk over spectrograms -> Transformer encoder over time axis -> attention pooling -> MLP head.
+    Designed for log-mel spectrograms [B,1,H,W].
+    """
+    def __init__(
+        self,
+        n_classes: int,
+        hidden: int = 128,
+        mlp_hidden: int = 128,
+        trns_dim: int = 256,
+        trns_heads: int = 4,
+        trns_layers: int = 2,
+        dropout: float = 0.35,
+        attn_hidden: int = 128,
+    ):
+        super().__init__()
+        self.stem = nn.Sequential(
+            nn.Conv2d(1, 32, 3, padding=1), nn.BatchNorm2d(32), nn.ReLU(), nn.MaxPool2d(2),
+            nn.Conv2d(32, hidden, 3, padding=1), nn.BatchNorm2d(hidden), nn.ReLU(), nn.MaxPool2d(2),
+            nn.Conv2d(hidden, hidden, 3, padding=1), nn.BatchNorm2d(hidden), nn.ReLU(),
+        )
+        self.dropout = nn.Dropout(dropout)
+        self.proj = nn.Linear(hidden, trns_dim) if trns_dim != hidden else nn.Identity()
+        enc_layer = nn.TransformerEncoderLayer(
+            d_model=trns_dim,
+            nhead=trns_heads,
+            dim_feedforward=trns_dim * 4,
+            dropout=dropout,
+            batch_first=True,
+        )
+        self.encoder = nn.TransformerEncoder(enc_layer, num_layers=trns_layers)
+        self.pool = SequenceAttentionPool1D(dim=trns_dim, attn_hidden=attn_hidden)
+        self.fc1 = nn.Linear(trns_dim, mlp_hidden)
+        self.fc2 = nn.Linear(mlp_hidden, n_classes)
+
+    def _positional_encoding(self, length: int, dim: int, device: torch.device) -> torch.Tensor:
+        pos = torch.arange(length, device=device, dtype=torch.float32).unsqueeze(1)
+        div = torch.exp(torch.arange(0, dim, 2, device=device, dtype=torch.float32) * (-math.log(10000.0) / dim))
+        pe = torch.zeros(length, dim, device=device, dtype=torch.float32)
+        pe[:, 0::2] = torch.sin(pos * div)
+        if dim > 1:
+            pe[:, 1::2] = torch.cos(pos * div[:pe[:, 1::2].shape[1]])
+        return pe.unsqueeze(0)
+
+    def forward(self, x):
+        z = self.stem(x)                    # [B, C, H', W']
+        z = self.dropout(z)
+        z = z.mean(dim=2)                   # [B, C, W']
+        seq = z.transpose(1, 2)             # [B, W', C]
+        seq = self.proj(seq)
+        seq = seq + self._positional_encoding(seq.size(1), seq.size(2), seq.device)
+        seq = self.dropout(seq)
+        seq_out = self.encoder(seq)
+        seq_out = self.dropout(seq_out)
+        h = self.pool(seq_out)              # [B, trns_dim]
+        h = F.relu(self.fc1(h))
+        h = self.dropout(h)
+        logits = self.fc2(h)
+        return logits
+
+    @torch.no_grad()
+    def pooled_forward(self, x):
+        z = self.stem(x)
+        z = self.dropout(z)
+        z = z.mean(dim=2)
+        seq = z.transpose(1, 2)
+        seq = self.proj(seq)
+        seq = seq + self._positional_encoding(seq.size(1), seq.size(2), seq.device)
+        seq_out = self.encoder(seq)
+        h = self.pool(seq_out)
+        return h
 
 
 class SpecCNNDeepGAPS(nn.Module):
