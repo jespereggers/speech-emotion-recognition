@@ -36,7 +36,7 @@ def plot_history(model_id: str, history):
     train_loss = [h.get("train_loss") for h in history]
     val_bal = [h.get("val_bal_acc") for h in history]
 
-    fig, ax1 = plt.subplots(figsize=(8, 4.5))
+    fig, ax1 = plt.subplots(figsize=(6.8, 4.5))
 
     color_loss = "#1f77b4"
     color_val = "#e76f51"
