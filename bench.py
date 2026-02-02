@@ -32,7 +32,11 @@ def load_bench_rows(model_id: str):
 
 
 def resolve_predict_fn(model_name: str):
-    mod_name = f"torch_routes.predict_{model_name}"
+    alias = {
+        "spc_resnet_attn": "spc_resnet_gaps",
+    }
+    model_key = alias.get(model_name, model_name)
+    mod_name = f"torch_routes.predict_{model_key}"
     mod = importlib.import_module(mod_name)
     if not hasattr(mod, "run"):
         raise AttributeError(f"{mod_name} has no run()")
