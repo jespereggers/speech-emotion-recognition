@@ -53,6 +53,16 @@ IEMOCAP_LABELS = {
     "xxx": "unknown"
 }
 
+EMODB_LABELS = {
+    "happiness": "happy",
+    "neutral": "neutral",
+    "anger": "angry",
+    "sadness": "sad",
+    "fear": "fearful",
+    "boredom": "bored",
+    "disgust": "disgust"
+}
+
 
 project_path = os.path.abspath(__file__).split("/" + os.path.basename(__file__))[0]
 
@@ -200,6 +210,8 @@ def get_from_iemocap():
     return matching_files
 
 
+
+
 def get_iemocap_emotion_from_wav(wav_path):
     """
     Given a full path to an IEMOCAP utterance .wav file,
@@ -277,21 +289,17 @@ def get_id(file_path: str) -> str:
 if __name__ == "__main__":
     files = []
 
-    if "ravdess" in INDEX_DB:
-        for element in get_from_ravdess():
-            files.append(element)
+    sources = {
+        "ravdess": get_from_ravdess,
+        "crema_d": get_from_crema_d,
+        "tess": get_from_tess,
+        "iemocap": get_from_iemocap,
+        "emodb": get_from_emodb
+    }
 
-    if "crema_d" in INDEX_DB:
-        for element in get_from_crema_d():
-            files.append(element)
-
-    if "tess" in INDEX_DB:
-        for element in get_from_tess():
-            files.append(element)
-
-    if "iemocap" in INDEX_DB:
-        for element in get_from_iemocap():
-            files.append(element)
+    for key, func in sources.items():
+        if key in INDEX_DB:
+            files.extend(func())
 
     # Normalize audio and write to CSV
     out_csv = os.path.join(project_path, "internal_data", "index.csv")
