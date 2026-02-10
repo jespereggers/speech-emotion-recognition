@@ -1,4 +1,4 @@
 {
     "LABELS": ["angry", "happy", "neutral", "sad", "fearful", "disgust"],
-    "SOURCES": ["tess", "iemocap", "ravdess", "crema_d"]
+    "SOURCES": ["tess", "iemocap", "ravdess", "crema_d", "emodb"]
 }

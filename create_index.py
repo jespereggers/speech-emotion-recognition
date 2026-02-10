@@ -63,6 +63,15 @@ EMODB_LABELS = {
     "disgust": "disgust"
 }
 
+CUSTOM_LABELS = {
+    "01": "angry",
+    "02": "disgust",
+    "03": "happy",
+    "04": "sad",
+    "05": "neutral",
+    "06": "fearful",
+}
+
 
 project_path = os.path.abspath(__file__).split("/" + os.path.basename(__file__))[0]
 
@@ -207,6 +216,47 @@ def get_from_iemocap():
                                     file_path = sentence_path.replace(project_path, "")
                                     matching_files.append((file_path, file_label, get_id(file_path), "IEMOCAP", file_path))
                                     
+    return matching_files
+
+
+def get_from_emodb():
+    # Support both "EmoDB" and "emodb" folder names
+    emodb_root = os.path.join(project_path, "training", "EmoDB")
+    if not os.path.isdir(emodb_root):
+        emodb_root = os.path.join(project_path, "training", "emodb")
+    if not os.path.isdir(emodb_root):
+        return []
+
+    csv_path = os.path.join(emodb_root, "db.emotion.csv")
+    if not os.path.isfile(csv_path):
+        return []
+
+    matching_files = []
+
+    with open(csv_path, "r", encoding="utf-8", errors="ignore") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            rel_file = row.get("file", "").strip()
+            emotion = row.get("emotion", "").strip().lower()
+            if not rel_file or not emotion:
+                continue
+
+            if emotion not in EMODB_LABELS:
+                continue
+
+            file_label = EMODB_LABELS[emotion]
+            if file_label not in INDEX_LABELS:
+                continue
+
+            abs_path = os.path.join(emodb_root, rel_file)
+            rel_path = abs_path.replace(project_path, "")
+            if not rel_path.startswith("/"):
+                rel_path = "/" + rel_path
+
+            matching_files.append(
+                (rel_path, file_label, get_id(rel_path), "EMODB", rel_path)
+            )
+
     return matching_files
 
 
