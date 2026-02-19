@@ -13,10 +13,10 @@ MODELS_TO_BENCH = ["serm_spec_attn_rnca_rf"]
 
 # (1) Index
 INDEX_LABELS = ["angry", "happy", "neutral", "sad", "fearful", "disgust"]
-INDEX_DB = ["tess", "iemocap", "ravdess", "crema_d", "emodb"]
+INDEX_DB = ["custom"]
 
-# (2) Normalization
+# (2) Normalizations
 
 # (3) Manifest
 MANIFEST_LABELS = ["angry", "happy", "neutral", "sad", "fearful", "disgust"]
-MANIFEST_DB = ["tess", "iemocap", "ravdess", "crema_d", "emodb"]
+MANIFEST_DB = ["tess", "iemocap", "ravdess", "crema_d", "emodb", "custom"]

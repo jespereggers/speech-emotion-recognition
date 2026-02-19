@@ -133,6 +133,24 @@ def list_existing_normalized_files(norm_dir: str, base_sample_id: str) -> List[T
     return out
 
 
+def get_from_custom():
+    if not os.path.isdir(project_path + "/training/custom"):
+        return []
+
+    matching_files = []
+
+    for root, dirs, files in os.walk(project_path + "/training/custom"):
+        for file in files:
+            if ".wav" in file and "Identifier" not in file:
+                file_name = os.path.splitext(file)[0]
+                file_label = CUSTOM_LABELS[file_name.split("-")[0]]
+                if file_label in INDEX_LABELS:
+                    file_path = os.path.join(root, file).replace(project_path, "")
+                    matching_files.append((file_path, file_label, get_id(file_path), "custom", file_path))
+
+    return matching_files
+
+
 def get_from_ravdess():
     if not os.path.isdir(project_path + "/training/RAVDESS"):
         return []
@@ -344,7 +362,8 @@ if __name__ == "__main__":
         "crema_d": get_from_crema_d,
         "tess": get_from_tess,
         "iemocap": get_from_iemocap,
-        "emodb": get_from_emodb
+        "emodb": get_from_emodb,
+        "custom": get_from_custom
     }
 
     for key, func in sources.items():
