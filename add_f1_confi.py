@@ -97,7 +97,6 @@ def plot_f1(
     n_models = max(1, len(model_series))
     width = 0.8 / n_models
     legend_labels = []
-    summary_lines = []
 
     def short_label(s: str, max_len: int = 18) -> str:
         s = str(s)
@@ -139,7 +138,7 @@ def plot_f1(
         )
 
         for rect, v, hi_v in zip(bars, values, hi):
-            y = min(1.06, float(hi_v) + 0.015)
+            y = min(1.095, float(hi_v) + 0.02)
             ax.text(
                 rect.get_x() + rect.get_width() / 2.0,
                 y,
@@ -152,19 +151,15 @@ def plot_f1(
             )
 
         legend_labels.append(short_label(mid))
-        summary_lines.append(f"{short_label(mid, 28)}  macro={macro:.3f}  n={n_total}")
 
     ax.set_xticks(x)
     ax.set_xticklabels(labels, rotation=20, ha="right")
-    ax.set_ylim(0, 1.08)
+    ax.set_ylim(0, 1.12)
     ax.set_xlim(-0.5, len(labels) - 0.5)
     ax.margins(x=0.02)
     ax.set_ylabel("F1-score")
     ax.set_title("Per-class F1 with 95% CI", fontsize=12, fontweight="bold")
     ax.grid(axis="y", linestyle="--", linewidth=0.6, alpha=0.6)
-
-    if summary_lines:
-        fig.text(0.01, 0.02, "\n".join(summary_lines), ha="left", va="bottom", fontsize=8, color="#233043")
 
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=min(3, n_models),
               frameon=False, fontsize=9)

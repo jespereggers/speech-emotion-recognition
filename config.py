@@ -13,7 +13,7 @@ MODELS_TO_BENCH = ["serm_spec_attn_rnca_rf"]
 
 # (1) Index
 INDEX_LABELS = ["angry", "happy", "neutral", "sad", "fearful", "disgust"]
-INDEX_DB = ["custom"]
+INDEX_DB = ["tess", "iemocap", "ravdess", "crema_d", "emodb", "custom"]
 
 # (2) Normalizations
 

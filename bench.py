@@ -148,7 +148,7 @@ def bench(model_id: str, bench_csv: Optional[str] = None):
 
     results = {}
 
-    if model_name == "1d_cnn_gaps_ft":
+    if model_name in {"1d_cnn_gaps_ft", "1d_cnn_trns_gaps_ft"}:
         # end-to-end model: run directly on WAVs listed in bench.csv
         for row in bench_rows:
             wav_path = Path(row["filepath"])
