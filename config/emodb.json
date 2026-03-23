@@ -1,0 +1,5 @@
+{
+    "LABELS": ["angry", "happy", "neutral", "sad", "fearful", "disgust"],
+    "SOURCES": ["emodb"],
+    "features": ["equalize_emos"]
+}

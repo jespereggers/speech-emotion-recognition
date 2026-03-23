@@ -1,3 +1,10 @@
+"""
+Legacy openSMILE feature aggregation helper.
+
+This file is retained for historical compatibility. The current openSMILE path
+uses create_smile_features.py and the smile_* model routes directly.
+"""
+
 import pandas as pd
 import os
 import io

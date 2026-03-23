@@ -1,0 +1,20 @@
+{
+  "sample_rate": 16000,
+  "n_fft": 400,
+  "hop_length": 160,
+  "n_mels": 80,
+  "segment_seconds": 3.0,
+  "segment_hop_seconds": 2.0,
+  "power": 2.0,
+  "ref": "max",
+  "normalize_per_spec": true,
+  "pad_mode": "zero",
+  "augment": {
+    "p": 0.4,
+    "spec_time_mask": 12,
+    "spec_freq_mask": 4,
+    "noise_std": 0.008,
+    "gain_min": 0.85,
+    "gain_max": 1.15
+  }
+}

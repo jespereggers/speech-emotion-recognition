@@ -1,3 +1,10 @@
+"""
+Legacy benchmark runner kept for older SERM-style workflows.
+
+Current experiments should use bench.py together with model-local bench.csv and
+meta.json.
+"""
+
 import csv
 import json
 import os

@@ -1,0 +1,8 @@
+{
+  "sample_rate": 16000,
+  "last_n": 4,
+  "trim_seconds": 15.0,
+  "segmentate": false,
+  "segment_seconds": null,
+  "segment_hop_seconds": null
+}

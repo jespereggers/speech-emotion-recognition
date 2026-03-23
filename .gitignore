@@ -1,47 +1,59 @@
-# Python
+# Python caches
 __pycache__/
 *.pyc
 *.pyo
 *.pyd
+.pytest_cache/
 
-# Virtual environment
+# Virtual environments
 venv/
 env/
 .venv/
 
-# Model / cache
-wav2vec2_checkpoints/
-*.pt
-*.ckpt
-*.zip
-
-# IDE
+# IDE / OS noise
 .idea/
-
-# Data
-*.npy
-*.png
-*.json
-*.wav
-*.mp3
-*.flac
-*.csv
-*.arff
-*.joblib
+.DS_Store
+*:Zone.Identifier
 *.Identifier
-*.log
-*.pth
+hs_err_pid*
 
-# ...
-pretrained_models/emotion_recog
-MANIFEST.TXT
+# Environment files
 .env
-config.py
+
+# Model weights / checkpoints
+*.pt
+*.pth
+*.ckpt
+*.joblib
+wav2vec2_checkpoints/
+pretrained_models/
+
+# Dataset archives / temporary downloads
+*.zip
+downloads/
+
+# Local raw and generated experiment data
 training/
-**/config.py
-internal_data/results_cache.json
-internal_data/models_accuracy.json
-snapshots/*
-_paper/*
-internal_data/*
-models/*
+internal_data/
+models/
+snapshots/
+logs/
+meta/
+samples/
+data/specs/
+data/labels.csv
+_paper/
+
+# Local human-study payloads
+human/meta.json
+human/conf_matrix.png
+human/conf_plot.png
+human/perf_poly.png
+human/commentary/*.wav
+human/*/bench.csv
+human/*/bench.wav
+human/*/meta.json
+human/*/response.json
+
+# Project-specific local files
+MANIFEST.TXT

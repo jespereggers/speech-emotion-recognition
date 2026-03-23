@@ -1,3 +1,10 @@
+"""
+Legacy openSMILE feature extraction path.
+
+The current supported route is the top-level create_smile_features.py script,
+which writes cached features into internal_data/embeddings/.
+"""
+
 import os
 import subprocess
 import getpass

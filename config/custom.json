@@ -1,0 +1,4 @@
+{
+    "LABELS": ["angry", "happy", "neutral", "sad", "fearful", "disgust"],
+    "SOURCES": ["custom"]
+}

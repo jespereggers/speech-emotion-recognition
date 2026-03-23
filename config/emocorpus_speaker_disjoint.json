@@ -1,0 +1,6 @@
+{
+  "LABELS": ["angry", "happy", "neutral", "sad", "fearful", "disgust"],
+  "SOURCES": ["tess", "iemocap", "ravdess", "crema_d"],
+  "features": ["equalize_emos", "speaker_disjoint"],
+  "BENCH_RATIO": 0.10
+}

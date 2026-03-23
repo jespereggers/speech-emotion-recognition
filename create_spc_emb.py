@@ -15,10 +15,12 @@ import torch
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 EMB_ROOT = PROJECT_ROOT / "internal_data" / "embeddings"
+DEFAULT_CFG_ROOT = PROJECT_ROOT / "config" / "embeddings"
 INDEX_CSV = PROJECT_ROOT / "internal_data" / "index.csv"
 
 
 def load_config(cfg_dir: Path) -> Dict[str, Any]:
+    ensure_embedding_dir(cfg_dir)
     cfg_path = cfg_dir / "config.json"
     if not cfg_path.exists():
         raise FileNotFoundError(f"Config file not found: {cfg_path}")
@@ -38,6 +40,19 @@ def load_config(cfg_dir: Path) -> Dict[str, Any]:
     # optional augment settings (used downstream; stored for reference)
     cfg.setdefault("augment", {})
     return cfg
+
+
+def ensure_embedding_dir(cfg_dir: Path) -> None:
+    cfg_dir.mkdir(parents=True, exist_ok=True)
+    cfg_path = cfg_dir / "config.json"
+    if cfg_path.exists():
+        return
+    template_path = DEFAULT_CFG_ROOT / f"{cfg_dir.name}.json"
+    if not template_path.exists():
+        raise FileNotFoundError(
+            f"Config file not found: {cfg_path} and no default template exists at {template_path}"
+        )
+    shutil.copy2(template_path, cfg_path)
 
 
 def load_index() -> pd.DataFrame:
@@ -186,6 +201,4 @@ def parse_args():
 if __name__ == "__main__":
     args = parse_args()
     target_dir = EMB_ROOT / args.folder
-    if not target_dir.exists():
-        raise FileNotFoundError(f"Target folder does not exist: {target_dir}")
     create_embeddings(target_dir)

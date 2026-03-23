@@ -91,7 +91,7 @@ def bench(model_id: str, bench_csv: Optional[str] = None):
     labels = sorted(set(bench_ids.values()))
 
     if model_name == "weighted_voter":
-        from cast_vote import vote
+        from ensemble.cast_vote import vote
         results = {}
         dataset_filter = meta.get("dataset", "")
         for row in bench_rows:
