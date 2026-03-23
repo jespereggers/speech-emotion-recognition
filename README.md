@@ -1,7 +1,30 @@
-# Speech-Emotion-Recognition
+# Speech Emotion Recognition
 
-This project offers multiple pipelines for speech-emotion-recognition.
-![Covered Pipelines for Speech-Emotion-Recognition](graphics/ser-pipelines.png)
+Research codebase for speech-emotion-recognition (SER) experiments across:
+
+- HuBERT embeddings
+- wav2vec 2.0 embeddings
+- log-mel spectrograms
+- openSMILE features
+
+The current workflow is:
+
+`create_index.py` -> `create_manifest.py` -> `create_emb.py` -> `train_model.py` -> `bench.py`
+
+![Modular SER-Framework](graphics/framework-overview.png)
+
+## What Is In Scope
+
+The tracked source code is the experiment framework. Large local artifacts are intentionally not part of the repository handoff:
+
+- `training/`
+- `internal_data/`
+- `models/`
+- `venv/`
+- `wav2vec2_checkpoints/`
+- human-study result payloads
+
+Recreate those locally from the code and configuration instead of committing them.
 
 # Training Routes and Prediction
 
