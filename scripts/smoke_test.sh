@@ -94,7 +94,7 @@ log "Creating an EMODB-only manifest for a small end-to-end smoke run"
 python3 create_manifest.py config/emodb.json
 
 log "Generating spectrogram embeddings"
-python3 create_spc_emb.py spc_default
+python3 create_emb.py spc spc_default
 
 log "Training smoke model: $SMOKE_MODEL_ID"
 python3 train_model.py spc_cnn_gap spc_default "$SMOKE_MODEL_ID"

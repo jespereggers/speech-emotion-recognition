@@ -1,25 +1,18 @@
 import argparse
 import json
-import shutil
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-import os
-import pandas as pd
 import soundfile as sf
 import torch
 import torchaudio
 
+from encoders.common import EMB_ROOT, ensure_embedding_dir, load_index, resolve_path
 from torch_routes.wav2vec_encoder import Wav2VecEncoder
-
-PROJECT_ROOT = Path(__file__).resolve().parent
-EMB_ROOT = PROJECT_ROOT / "internal_data" / "embeddings"
-DEFAULT_CFG_ROOT = PROJECT_ROOT / "config" / "embeddings"
-INDEX_CSV = PROJECT_ROOT / "internal_data" / "index.csv"
 
 
 def load_config(cfg_dir: Path) -> Dict[str, Any]:
-    ensure_embedding_dir(cfg_dir)
+    ensure_embedding_dir(cfg_dir, template_name=cfg_dir.name)
     cfg_path = cfg_dir / "config.json"
     if not cfg_path.exists():
         raise FileNotFoundError(f"Config file not found: {cfg_path}")
@@ -33,36 +26,6 @@ def load_config(cfg_dir: Path) -> Dict[str, Any]:
     cfg.setdefault("segment_seconds", None)
     cfg.setdefault("segment_hop_seconds", None)
     return cfg
-
-
-def ensure_embedding_dir(cfg_dir: Path) -> None:
-    cfg_dir.mkdir(parents=True, exist_ok=True)
-    cfg_path = cfg_dir / "config.json"
-    if cfg_path.exists():
-        return
-    template_path = DEFAULT_CFG_ROOT / f"{cfg_dir.name}.json"
-    if not template_path.exists():
-        raise FileNotFoundError(
-            f"Config file not found: {cfg_path} and no default template exists at {template_path}"
-        )
-    shutil.copy2(template_path, cfg_path)
-
-
-def load_index() -> pd.DataFrame:
-    if not INDEX_CSV.exists():
-        raise FileNotFoundError(f"Index not found: {INDEX_CSV}")
-    df = pd.read_csv(INDEX_CSV)
-    if "filepath" not in df.columns:
-        df = df.rename(columns={df.columns[0]: "filepath"})
-    return df
-
-
-def resolve_path(p: str) -> Path:
-    if os.path.isabs(p):
-        if Path(p).exists():
-            return Path(p)
-        return PROJECT_ROOT / p.lstrip("/")
-    return PROJECT_ROOT / p
 
 
 def to_mono_resampled(path: str, target_sr: int) -> torch.Tensor:
@@ -109,7 +72,6 @@ def segment_audio(wav: torch.Tensor, sr: int, seg_s: Optional[float], hop_s: Opt
 
 
 def cache_name(seg_id: str, last_n: int) -> str:
-    # include last_n to differentiate configs within a folder
     return f"{seg_id}_ln{last_n}.pt"
 
 
@@ -127,15 +89,17 @@ def create_embeddings(out_dir: Path) -> None:
     device = "cuda" if torch.cuda.is_available() else "cpu"
     encoder = Wav2VecEncoder(device=device, last_n=last_n)
     target_sr = int(cfg.get("sample_rate", encoder.sample_rate))
-    MIN_SAMPLES = 400
+    min_samples = 400
 
     total_written = 0
     total_skipped = 0
     total_missing = 0
     total_rows = len(df)
-    print(f"[INFO] Creating wav2vec embeddings → {out_dir}")
-    print(f"[INFO] Config: sample_rate={target_sr}, last_n={last_n}, trim={trim_s}, segmentate={do_segment}, "
-          f"segment_seconds={seg_s}, segment_hop_seconds={hop_s}")
+    print(f"[INFO] Creating wav2vec embeddings -> {out_dir}")
+    print(
+        f"[INFO] Config: sample_rate={target_sr}, last_n={last_n}, trim={trim_s}, "
+        f"segmentate={do_segment}, segment_seconds={seg_s}, segment_hop_seconds={hop_s}"
+    )
 
     for idx, row in df.iterrows():
         wav_path = resolve_path(str(row["filepath"]))
@@ -150,8 +114,8 @@ def create_embeddings(out_dir: Path) -> None:
 
         wav = to_mono_resampled(str(wav_path), target_sr)
         wav = trim_audio(wav, target_sr, trim_s)
-        if wav.numel() < MIN_SAMPLES:
-            pad = torch.zeros(MIN_SAMPLES - wav.numel(), dtype=wav.dtype)
+        if wav.numel() < min_samples:
+            pad = torch.zeros(min_samples - wav.numel(), dtype=wav.dtype)
             wav = torch.cat([wav, pad], dim=0)
 
         segments = segment_audio(wav, target_sr, seg_s if do_segment else None, hop_s if do_segment else None)
@@ -161,10 +125,10 @@ def create_embeddings(out_dir: Path) -> None:
             out_path = out_dir / cache_name(seg_id, last_n)
             if out_path.exists():
                 total_skipped += 1
-                continue  # caching: skip existing embedding
+                continue
 
             with torch.no_grad():
-                emb = encoder.extract(seg)  # [C, T]
+                emb = encoder.extract(seg)
             torch.save(
                 {
                     "emb": emb.cpu(),
@@ -177,13 +141,21 @@ def create_embeddings(out_dir: Path) -> None:
                 out_path,
             )
             total_written += 1
-        # progress update per source file
-        if (idx + 1) % 25 == 0 or (idx + 1) == total_rows:
-            print(f"[PROGRESS] {idx + 1}/{total_rows} files processed "
-                  f"(written={total_written}, skipped_existing={total_skipped})")
 
-    print(f"[DONE] Saved {total_written} new wav2vec embeddings to {out_dir} "
-          f"(skipped_existing={total_skipped}, missing_audio={total_missing})")
+        if (idx + 1) % 25 == 0 or (idx + 1) == total_rows:
+            print(
+                f"[PROGRESS] {idx + 1}/{total_rows} files processed "
+                f"(written={total_written}, skipped_existing={total_skipped})"
+            )
+
+    print(
+        f"[DONE] Saved {total_written} new wav2vec embeddings to {out_dir} "
+        f"(skipped_existing={total_skipped}, missing_audio={total_missing})"
+    )
+
+
+def create_embeddings_for_folder(folder: str) -> None:
+    create_embeddings(EMB_ROOT / folder)
 
 
 def parse_args():
@@ -192,7 +164,10 @@ def parse_args():
     return p.parse_args()
 
 
-if __name__ == "__main__":
+def main() -> None:
     args = parse_args()
-    target_dir = EMB_ROOT / args.folder
-    create_embeddings(target_dir)
+    create_embeddings_for_folder(args.folder)
+
+
+if __name__ == "__main__":
+    main()

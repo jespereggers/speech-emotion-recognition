@@ -91,6 +91,17 @@ python3 opensmile/combine_features.py
 
 `combine_features.py` processes all feature-files and merges them into `internal_data/opensmile/features.csv`.
 
+- <ins>Create embeddings / features for the current framework</ins>
+```bash
+python3 create_emb.py hbr hbr_default
+python3 create_emb.py w2v w2v_default
+python3 create_emb.py spc spc_default
+python3 create_emb.py smile smile_emobase --config emobase/emobase.conf
+```
+`create_emb.py` is the canonical dispatcher for current embedding creators. The individual scripts
+`create_hbr_emb.py`, `create_w2v_emb.py`, `create_spc_emb.py` and `create_smile_features.py`
+remain available as compatibility wrappers.
+
 ## SERM-W2V-AAP (CNN + W2V Encoding + Adaptive Average Pooling)
 
 - <ins>Train SERM-W2V-AAP</ins>

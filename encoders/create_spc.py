@@ -1,32 +1,23 @@
 import argparse
 import json
-import math
-import os
-import shutil
 from pathlib import Path
-from typing import Dict, Any
+from typing import Any, Dict
 
-import os
 import librosa
 import numpy as np
-import pandas as pd
 import soundfile as sf
 import torch
 
-PROJECT_ROOT = Path(__file__).resolve().parent
-EMB_ROOT = PROJECT_ROOT / "internal_data" / "embeddings"
-DEFAULT_CFG_ROOT = PROJECT_ROOT / "config" / "embeddings"
-INDEX_CSV = PROJECT_ROOT / "internal_data" / "index.csv"
+from encoders.common import EMB_ROOT, ensure_embedding_dir, load_index, resolve_path
 
 
 def load_config(cfg_dir: Path) -> Dict[str, Any]:
-    ensure_embedding_dir(cfg_dir)
+    ensure_embedding_dir(cfg_dir, template_name=cfg_dir.name)
     cfg_path = cfg_dir / "config.json"
     if not cfg_path.exists():
         raise FileNotFoundError(f"Config file not found: {cfg_path}")
     with cfg_path.open("r", encoding="utf-8") as f:
         cfg = json.load(f)
-    # defaults
     cfg.setdefault("sample_rate", 16000)
     cfg.setdefault("n_fft", 400)
     cfg.setdefault("hop_length", 160)
@@ -37,39 +28,8 @@ def load_config(cfg_dir: Path) -> Dict[str, Any]:
     cfg.setdefault("ref", "max")
     cfg.setdefault("normalize_per_spec", True)
     cfg.setdefault("pad_mode", "min_fill")
-    # optional augment settings (used downstream; stored for reference)
     cfg.setdefault("augment", {})
     return cfg
-
-
-def ensure_embedding_dir(cfg_dir: Path) -> None:
-    cfg_dir.mkdir(parents=True, exist_ok=True)
-    cfg_path = cfg_dir / "config.json"
-    if cfg_path.exists():
-        return
-    template_path = DEFAULT_CFG_ROOT / f"{cfg_dir.name}.json"
-    if not template_path.exists():
-        raise FileNotFoundError(
-            f"Config file not found: {cfg_path} and no default template exists at {template_path}"
-        )
-    shutil.copy2(template_path, cfg_path)
-
-
-def load_index() -> pd.DataFrame:
-    if not INDEX_CSV.exists():
-        raise FileNotFoundError(f"Index not found: {INDEX_CSV}")
-    df = pd.read_csv(INDEX_CSV)
-    if "filepath" not in df.columns:
-        df = df.rename(columns={df.columns[0]: "filepath"})
-    return df
-
-
-def resolve_path(p: str) -> Path:
-    if os.path.isabs(p):
-        if Path(p).exists():
-            return Path(p)
-        return PROJECT_ROOT / p.lstrip("/")
-    return PROJECT_ROOT / p
 
 
 def to_mono_resampled(path: str, target_sr: int) -> np.ndarray:
@@ -103,7 +63,7 @@ def segment_audio(wav: np.ndarray, sr: int, seg_s: float, hop_s: float) -> np.nd
 
 
 def mel_from_segment(seg: np.ndarray, sr: int, cfg: Dict[str, Any]) -> np.ndarray:
-    S = librosa.feature.melspectrogram(
+    spec = librosa.feature.melspectrogram(
         y=seg,
         sr=sr,
         n_fft=int(cfg["n_fft"]),
@@ -112,22 +72,22 @@ def mel_from_segment(seg: np.ndarray, sr: int, cfg: Dict[str, Any]) -> np.ndarra
         power=float(cfg["power"]),
     )
     ref = np.max if str(cfg.get("ref", "max")).lower() == "max" else cfg.get("ref", 1.0)
-    S_db = librosa.power_to_db(S, ref=ref).astype(np.float32)
+    spec_db = librosa.power_to_db(spec, ref=ref).astype(np.float32)
     if cfg.get("normalize_per_spec", True):
-        s_min, s_max = float(S_db.min()), float(S_db.max())
+        s_min, s_max = float(spec_db.min()), float(spec_db.max())
         if s_max > s_min:
-            S_db = (S_db - s_min) / (s_max - s_min)
-    return S_db
+            spec_db = (spec_db - s_min) / (s_max - s_min)
+    return spec_db
 
 
-def pad_width(S: np.ndarray, target_W: int, pad_mode: str) -> np.ndarray:
-    if S.shape[1] == target_W:
-        return S
-    if S.shape[1] > target_W:
-        return S[:, :target_W]
-    fill_val = S.min() if pad_mode == "min_fill" else 0.0
-    pad = np.full((S.shape[0], target_W - S.shape[1]), fill_value=fill_val, dtype=S.dtype)
-    return np.concatenate([S, pad], axis=1)
+def pad_width(spec: np.ndarray, target_w: int, pad_mode: str) -> np.ndarray:
+    if spec.shape[1] == target_w:
+        return spec
+    if spec.shape[1] > target_w:
+        return spec[:, :target_w]
+    fill_val = spec.min() if pad_mode == "min_fill" else 0.0
+    pad = np.full((spec.shape[0], target_w - spec.shape[1]), fill_value=fill_val, dtype=spec.dtype)
+    return np.concatenate([spec, pad], axis=1)
 
 
 def create_embeddings(out_dir: Path) -> None:
@@ -135,7 +95,6 @@ def create_embeddings(out_dir: Path) -> None:
     df = load_index()
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # persist config (including defaults) back to disk for traceability
     cfg_path = out_dir / "config.json"
     with cfg_path.open("w", encoding="utf-8") as f:
         json.dump(cfg, f, ensure_ascii=False, indent=2)
@@ -161,20 +120,20 @@ def create_embeddings(out_dir: Path) -> None:
         segments = segment_audio(wav, target_sr, seg_s, hop_s)
 
         mel_list = []
-        target_W = None
+        target_w = None
         for seg in segments:
             spec = mel_from_segment(seg, target_sr, cfg)
-            if target_W is None:
-                target_W = spec.shape[1]
-            spec = pad_width(spec, target_W, cfg.get("pad_mode", "min_fill"))
+            if target_w is None:
+                target_w = spec.shape[1]
+            spec = pad_width(spec, target_w, cfg.get("pad_mode", "min_fill"))
             mel_list.append(spec)
 
         for i, spec in enumerate(mel_list):
             seg_id = f"{base_id}_seg{i}" if len(mel_list) > 1 else str(base_id)
             out_path = out_dir / f"{seg_id}.pt"
             if out_path.exists():
-                continue  # caching: skip existing embeddings
-            tensor = torch.from_numpy(spec).unsqueeze(0)  # [1, H, W]
+                continue
+            tensor = torch.from_numpy(spec).unsqueeze(0)
             torch.save(
                 {
                     "spec": tensor,
@@ -192,13 +151,20 @@ def create_embeddings(out_dir: Path) -> None:
     print(f"Saved {total_written} new spectrogram tensors to {out_dir} (missing_audio={total_missing})")
 
 
+def create_embeddings_for_folder(folder: str) -> None:
+    create_embeddings(EMB_ROOT / folder)
+
+
 def parse_args():
     p = argparse.ArgumentParser(description="Create log-mel spectrogram embeddings for SER.")
     p.add_argument("folder", help="Subfolder under internal_data/embeddings containing config.json (e.g., spc_default)")
     return p.parse_args()
 
 
-if __name__ == "__main__":
+def main() -> None:
     args = parse_args()
-    target_dir = EMB_ROOT / args.folder
-    create_embeddings(target_dir)
+    create_embeddings_for_folder(args.folder)
+
+
+if __name__ == "__main__":
+    main()
