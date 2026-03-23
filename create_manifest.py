@@ -6,6 +6,8 @@ import re
 from pathlib import Path
 from collections import defaultdict
 
+from config import MANIFEST_DEFAULT_CONFIG
+
 PROJECT_ROOT = Path(__file__).resolve().parent
 BASE_DIR = PROJECT_ROOT / "internal_data"
 NORMALIZED_DIR = BASE_DIR / "normalized"
@@ -13,7 +15,7 @@ INDEX_CSV = BASE_DIR / "index.csv"
 MANIFEST_CSV = BASE_DIR / "manifest.csv"
 BENCH_CSV = BASE_DIR / "bench.csv"
 
-DEFAULT_CONFIG = PROJECT_ROOT / "config" / "manifest_default.json"
+DEFAULT_CONFIG = PROJECT_ROOT / MANIFEST_DEFAULT_CONFIG
 
 
 # Helpers
@@ -101,7 +103,7 @@ def load_config():
 
     # Normalize
     cfg["LABELS"] = set(cfg.get("LABELS", []))
-    cfg["SOURCES"] = set(s.lower() for s in cfg.get("SOURCES", []))
+    cfg["SOURCES"] = set(norm_dataset_name(s) for s in cfg.get("SOURCES", []))
     cfg["LABEL_MAX"] = cfg.get("LABEL_MAX", None)
     cfg["FEATURES"] = set(f.lower() for f in cfg.get("features", cfg.get("FEATURES", [])))
     cfg["BENCH_RATIO"] = float(cfg.get("BENCH_RATIO", 0.10))

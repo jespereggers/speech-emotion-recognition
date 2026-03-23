@@ -1,4 +1,6 @@
-# Speech Emotion Recognition
+# Framework for Speech-Emotion-Recognition
+
+![Modular SER-Framework](graphics/framework-overview.png)
 
 Research codebase for speech-emotion-recognition (SER) experiments across:
 
@@ -7,68 +9,54 @@ Research codebase for speech-emotion-recognition (SER) experiments across:
 - log-mel spectrograms
 - openSMILE features
 
-The current workflow is:
+The current workflow for the creation of every pipeline:
 
 `create_index.py` -> `create_manifest.py` -> `create_emb.py` -> `train_model.py` -> `bench.py`
 
-![Modular SER-Framework](graphics/framework-overview.png)
-
 ## What Is In Scope
 
-The tracked source code is the experiment framework. Large local artifacts are intentionally not part of the repository handoff:
+The workflow with this framework will generate mutiple artifacts, found in:
 
 - `training/`
 - `internal_data/`
 - `models/`
 - `venv/`
 - `wav2vec2_checkpoints/`
-- human-study result payloads
 
-Recreate those locally from the code and configuration instead of committing them.
+## Quick Start
 
-# Training Routes and Prediction
+Create a virtual environment and install the Python dependencies:
 
-### Prerequisites
-- <ins>Install all dependencies in virtual environment.</ins>
 ```bash
 python3 -m venv venv
-```
-```bash
 source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-- <ins>Setup configuration</ins>
+The project reads [OpenSMILE](https://github.com/audeering/opensmile/releases/tag/v3.0.0) locations from [config.py](/home/jesper/vocal-emo-classifiers/config.py). Adjust `OPENSMILE_BIN_PATH` and `OPENSMILE_CONF_PATH` before running `create_emb.py` for SMILE features.
 
-Create `.env` in project-root, add your `OPENAI_API_KEY` for comparison-benchmarking.<br>
-Adjust `config.py` for custom `labels` to whitelist emotions to classify for. Each supported datasets mapping into unified emotion-labels can be seen and adjusted in `create_manifest.py`. Also adjustable `OPENSMILE_BIN_PATH` and `OPENSMILE_CONF_PATH`.
+## Dataset Setup
 
-- <ins>Import training data</ins> <br>
+Load training and eval corpoa under `training/` in the layouts expected by [create_index.py](/home/jesper/vocal-emo-classifiers/create_index.py).
 
-Load into `/training/`.
+The fetch script auto-downloads, unpacks and arranges `RAVDESS`, `EmoDB`, `TESS`, and `IEMOCAP`:
+
 ```bash
-# Get RAVDESS
-wget https://zenodo.org/record/1188976/files/Audio_Speech_Actors_01-24.zip?download=1 -O RAVDESS.zip
-module load unzip
-unzip RAVDESS.zip -d ./Audio
-
-# Get CREMA-D
-git clone --filter=blob:none --sparse https://github.com/CheyneyComputerScience/CREMA-D.git
-cd CREMA-D
-git sparse-checkout set AudioWAV
+./scripts/fetch_datasets.sh all
 ```
-Adding [TESS](https://utoronto.scholaris.ca/collections/036db644-9790-4ed0-90cc-be1dfb8a4b66) is also supported by `create_manifest.py`.
+[`TESS`](https://www.kaggle.com/datasets/ejlok1/toronto-emotional-speech-set-tess) and [`IEMOCAP`](https://www.kaggle.com/datasets/sangayb/iemocap
+) require manual downloads into `downloads/TESS.zip` / `downloads/IEMOCAP.zip`, an installed or authenticated kaggle CLI or a pre-existing archieve as `training/TESS_ARCHIVE` / `training/IEMOCAP_ARCHIVE`. Each of those ways is sufficient. 
 
-- <ins>Install [OpenSMILE](https://github.com/audeering/opensmile/releases/tag/v3.0.0)</ins>
+The helper supports either all datasets or only selected ones:
 
-Make sure to install in `/home/<username>/openSMILE`
-
-- <ins>Check SMILExtract Binary</ins>
 ```bash
-ls -l /opensmile/bin/SMILExtract
+./scripts/fetch_datasets.sh all
+./scripts/fetch_datasets.sh ravdess
+./scripts/fetch_datasets.sh ravdess emodb
+./scripts/fetch_datasets.sh tess iemocap
 ```
 
-#### Whole Pipeline Automation Template
+## Core Workflow
 
 ```bash
 (

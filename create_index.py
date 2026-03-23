@@ -1,12 +1,14 @@
 import os
 import csv
+import json
 import re
 import glob
+import sys
 import subprocess
+from pathlib import Path
 from typing import List, Tuple
 
-from config import INDEX_LABELS
-from config import INDEX_DB
+from config import INDEX_DEFAULT_CONFIG
 from tools.main import sha256_base62
 
 
@@ -74,9 +76,38 @@ CUSTOM_LABELS = {
 
 
 project_path = os.path.abspath(__file__).split("/" + os.path.basename(__file__))[0]
+PROJECT_ROOT = Path(project_path)
 
 TARGET_SR = 16000          # Hz, must match normalization
 MAX_DURATION = 15          # Maximum duration in seconds
+ACTIVE_LABELS = set()
+ACTIVE_SOURCES = set()
+
+
+def norm_dataset_name(dataset: str) -> str:
+    return (dataset or "").lower().replace("-", "_")
+
+
+def load_index_config():
+    if len(sys.argv) > 1:
+        cfg_path = Path(sys.argv[1])
+        print(f"[INFO] Using index config file: {cfg_path}")
+    else:
+        cfg_path = Path(INDEX_DEFAULT_CONFIG)
+        print(f"[INFO] No index config specified -> using default: {cfg_path}")
+
+    if not cfg_path.is_absolute():
+        cfg_path = PROJECT_ROOT / cfg_path
+
+    if not cfg_path.exists():
+        raise FileNotFoundError(f"Index config file not found: {cfg_path}")
+
+    with cfg_path.open("r", encoding="utf-8") as f:
+        cfg = json.load(f)
+
+    labels = set(cfg.get("LABELS", []))
+    sources = set(norm_dataset_name(s) for s in cfg.get("SOURCES", []))
+    return labels, sources
 
 # ---------------------------------------------------------
 # Normalization helpers
@@ -144,7 +175,7 @@ def get_from_custom():
             if ".wav" in file and "Identifier" not in file:
                 file_name = os.path.splitext(file)[0]
                 file_label = CUSTOM_LABELS[file_name.split("-")[0]]
-                if file_label in INDEX_LABELS:
+                if not ACTIVE_LABELS or file_label in ACTIVE_LABELS:
                     file_path = os.path.join(root, file).replace(project_path, "")
                     matching_files.append((file_path, file_label, get_id(file_path), "custom", file_path))
 
@@ -162,7 +193,7 @@ def get_from_ravdess():
             if file.startswith("03-01") and "Identifier" not in file:
                 file_name = os.path.splitext(file)[0]
                 file_label = RAVDESS_LABELS[file_name.split("-")[2]]
-                if file_label in INDEX_LABELS:
+                if not ACTIVE_LABELS or file_label in ACTIVE_LABELS:
                     file_path = os.path.join(root, file).replace(project_path, "")
                     matching_files.append((file_path, file_label, get_id(file_path), "RAVDESS", file_path))
 
@@ -180,7 +211,7 @@ def get_from_crema_d():
             if file.endswith(".wav") and "Identifier" not in file:
                 file_name = os.path.splitext(file)[0]
                 file_label = CREMA_D_LABELS[file_name.split("_")[2]]
-                if file_label in INDEX_LABELS:
+                if not ACTIVE_LABELS or file_label in ACTIVE_LABELS:
                     file_path = os.path.join(root, file).replace(project_path, "")
                     matching_files.append((file_path, file_label, get_id(file_path), "CREMA-D", file_path))
 
@@ -198,7 +229,7 @@ def get_from_tess():
             if file.endswith(".wav") and "Identifier" not in file:
                 file_name = os.path.splitext(file)[0]
                 file_label = TESS_LABELS[file_name.split("_")[2]]
-                if file_label in INDEX_LABELS:
+                if not ACTIVE_LABELS or file_label in ACTIVE_LABELS:
                     file_path = os.path.join(root, file).replace(project_path, "")
                     matching_files.append((file_path, file_label, get_id(file_path), "TESS", file_path))
 
@@ -230,7 +261,7 @@ def get_from_iemocap():
                             emotion = get_iemocap_emotion_from_wav(sentence_path)
                             if emotion in IEMOCAP_LABELS:
                                 file_label = IEMOCAP_LABELS[emotion]
-                                if file_label in INDEX_LABELS:
+                                if not ACTIVE_LABELS or file_label in ACTIVE_LABELS:
                                     file_path = sentence_path.replace(project_path, "")
                                     matching_files.append((file_path, file_label, get_id(file_path), "IEMOCAP", file_path))
                                     
@@ -263,7 +294,7 @@ def get_from_emodb():
                 continue
 
             file_label = EMODB_LABELS[emotion]
-            if file_label not in INDEX_LABELS:
+            if ACTIVE_LABELS and file_label not in ACTIVE_LABELS:
                 continue
 
             abs_path = os.path.join(emodb_root, rel_file)
@@ -355,6 +386,7 @@ def get_id(file_path: str) -> str:
     return id
 
 if __name__ == "__main__":
+    ACTIVE_LABELS, ACTIVE_SOURCES = load_index_config()
     files = []
 
     sources = {
@@ -367,7 +399,7 @@ if __name__ == "__main__":
     }
 
     for key, func in sources.items():
-        if key in INDEX_DB:
+        if not ACTIVE_SOURCES or key in ACTIVE_SOURCES:
             files.extend(func())
 
     # Normalize audio and write to CSV
