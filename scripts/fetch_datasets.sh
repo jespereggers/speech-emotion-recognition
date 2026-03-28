@@ -162,7 +162,7 @@ fetch_tess() {
 
 fetch_iemocap() {
   local target="$TRAINING_DIR/IEMOCAP"
-  local archive="${IEMOCAP_ARCHIVE:-$DOWNLOADS_DIR/IEMOCAP_full_release.zip}"
+  local archive="${IEMOCAP_ARCHIVE:-$DOWNLOADS_DIR/IEMOCAP.zip}"
   local kaggle_ref="${IEMOCAP_KAGGLE_DATASET:-sangayb/iemocap}"
 
   if [ -d "$target/Session1" ]; then
@@ -175,7 +175,7 @@ fetch_iemocap() {
       log "Downloading IEMOCAP via Kaggle dataset: $kaggle_ref"
       download_kaggle_archive "$kaggle_ref" "$archive"
     else
-      warn "IEMOCAP archive not found. Set IEMOCAP_ARCHIVE=/path/to/IEMOCAP_full_release.zip and rerun, or install/authenticate kaggle CLI."
+      warn "IEMOCAP archive not found. Place it at $archive, set IEMOCAP_ARCHIVE, or install/authenticate kaggle CLI."
       warn "Suggested Kaggle dataset: https://www.kaggle.com/datasets/sangayb/iemocap/data"
       warn "Official source: https://sail.usc.edu/iemocap/"
       return
@@ -300,7 +300,7 @@ Examples:
   ./scripts/fetch_datasets.sh all
   ./scripts/fetch_datasets.sh ravdess crema-d emodb
   TESS_ARCHIVE=/path/to/TESS.zip ./scripts/fetch_datasets.sh tess
-  IEMOCAP_ARCHIVE=/path/to/IEMOCAP_full_release.zip ./scripts/fetch_datasets.sh iemocap
+  IEMOCAP_ARCHIVE=/path/to/IEMOCAP.zip ./scripts/fetch_datasets.sh iemocap
   TESS_KAGGLE_DATASET=ejlok1/toronto-emotional-speech-set-tess ./scripts/fetch_datasets.sh tess
   IEMOCAP_KAGGLE_DATASET=sangayb/iemocap ./scripts/fetch_datasets.sh iemocap
 EOF

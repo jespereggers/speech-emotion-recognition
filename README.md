@@ -21,7 +21,6 @@ The workflow with this framework will generate mutiple artifacts, found in:
 - `internal_data/`
 - `models/`
 - `venv/`
-- `wav2vec2_checkpoints/`
 
 ## Quick Start
 
@@ -39,13 +38,13 @@ The project reads [OpenSMILE](https://github.com/audeering/opensmile/releases/ta
 
 Load training and eval corpoa under `training/` in the layouts expected by [create_index.py](/home/jesper/vocal-emo-classifiers/create_index.py).
 
-The fetch script auto-downloads, unpacks and arranges `RAVDESS`, `EmoDB`, `TESS`, and `IEMOCAP`:
+The fetch script auto-downloads, unpacks and arranges `RAVDESS`, `CREMA-D`, `EmoDB`, `TESS`, and `IEMOCAP`:
 
 ```bash
 ./scripts/fetch_datasets.sh all
 ```
-[`TESS`](https://www.kaggle.com/datasets/ejlok1/toronto-emotional-speech-set-tess) and [`IEMOCAP`](https://www.kaggle.com/datasets/sangayb/iemocap
-) require manual downloads into `downloads/TESS.zip` / `downloads/IEMOCAP.zip`, an installed or authenticated kaggle CLI or a pre-existing archieve as `training/TESS_ARCHIVE` / `training/IEMOCAP_ARCHIVE`. Each of those ways is sufficient. 
+[`TESS`](https://www.kaggle.com/datasets/ejlok1/toronto-emotional-speech-set-tess) and [`IEMOCAP`](https://www.kaggle.com/datasets/sangayb/iemocap/data)
+can be fetched via the Kaggle CLI. If you do not use Kaggle, place the archives at `downloads/TESS.zip` and `downloads/IEMOCAP.zip`.
 
 The helper supports either all datasets or only selected ones:
 
@@ -63,7 +62,7 @@ Example of a full run:
 ```bash
 python3 create_index.py
 python3 create_manifest.py config/emocorpus.json
-python3 create_hbr_emb.py hbr_default
+python3 create_emb.py hbr hbr_default
 python3 train_model.py 1d_cnn_gaps hbr_default hbr_cnn_gaps_emocorpus
 python3 bench.py hbr_cnn_gaps_emocorpus
 ```
@@ -147,12 +146,12 @@ Supported embedding types:
 - `SPC`: Log-Mel Spectrograms
 - `SMILE`: openSMILE
 
-Templates for each configuration are found in `config/embeddings`. openSMILE does not require a configuration, but loads the feature set configuration according to the reference in `config.py`.
+Templates for each configuration are found in `config/embeddings`. Routes based on openSMILE use the default feature-set configuration path defined in `config.py` unless a different `.conf` file is passed explicitly.
 
 2. Run feature generator
 
 ```bash
-python3 create_hbr_emb.py <embedding-id>
+python3 create_emb.py hbr <embedding-id>
 ```
 
 ### 4. Train the model
@@ -213,7 +212,7 @@ This writes:
 ## Repository Map
 
 - [config/](/config): dataset/filter manifests used by `create_manifest.py`
-- [scripts/](/scripts): thin CLI wrappers that define trainable route names
+- [scripts/](/scripts): training wrappers and repository helpers
 - [torch_routes/](/torch_routes): PyTorch datasets, models, train routes, predict routes
 - [analysis/](/analysis): plotting and metric-analysis scripts
 - [ensemble/](/ensemble): ensemble and voting experiments
@@ -224,7 +223,6 @@ This writes:
 - [internal_data/](/internal_data): generated normalized audio, manifests, embeddings, not part of repository handoff
 - [models/](/models): trained models and benchmark outputs, not part of repository handoff
 - [benchmarking/](/benchmarking): legacy benchmark runner path
-- [opensmile/](/opensmile): older openSMILE preprocessing helpers kept for historical compatibility
 
 
 
