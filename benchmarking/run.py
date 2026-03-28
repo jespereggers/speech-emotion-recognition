@@ -18,12 +18,6 @@ sys.path.append(".")
 
 project_path = __file__.rsplit("/",2)[0]
 
-from predict_rf_model import run as run_rf
-from predict_serm_w2v_aap import run as run_aap
-from predict_serm_w2v_sp import run as run_sp
-from predict_serm_w2v_attn import run as run_attn
-from predict_serm_w2v_attn_nca_rf import run as run_attn_nca_rf
-from predict_serm_spec_attn_nca_rf import run as run_spec_attn_nca_rf
 from predict_openai import run as run_openai  # new
 
 from config import MODELS_TO_BENCH
@@ -34,14 +28,8 @@ CSV_PATH   = project_path / "internal_data" / "manifest_bench.csv"
 CACHE_PATH = project_path / "internal_data" / "results_cache.json"
 FAIL_LOG   = project_path / "internal_data" / "run_failures.log"
 
-# Models to run: key -> callable (kept your naming)
+# Models to run: key -> callable
 models = {
-    "rf_model": run_rf,
-    "serm_w2v_aap": run_aap,
-    "serm_w2v_sp": run_sp,
-    "serm_w2v_attn": run_attn,
-    "serm_w2v_attn_nca_rf": run_attn_nca_rf,
-    "serm_spec_attn_nca_rf": run_spec_attn_nca_rf,
     "openai": run_openai,  # new
 }
 
@@ -83,8 +71,7 @@ def _migrate_cache_schema(data: dict) -> dict:
     """
     Migrate:
       - keys that are full paths -> basenames (id)
-      - single-value entries -> {"rf_model": value}
-      - 'rf' -> 'rf_model'
+      - single-value entries -> {"openai": value}
     If multiple full paths map to the same basename, the first wins; non-conflicting
     model keys from later entries are merged.
     """
@@ -98,11 +85,8 @@ def _migrate_cache_schema(data: dict) -> dict:
 
         if isinstance(v, dict):
             entry = dict(v)
-            if "rf" in entry and "rf_model" not in entry:
-                entry["rf_model"] = entry.pop("rf")
-                changed = True
         else:
-            entry = {"rf_model": v}
+            entry = {"openai": v}
             changed = True
 
         if new_key not in migrated:
