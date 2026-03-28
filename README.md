@@ -215,7 +215,6 @@ This writes:
 - [config/](/config): dataset/filter manifests used by `create_manifest.py`
 - [scripts/](/scripts): thin CLI wrappers that define trainable route names
 - [torch_routes/](/torch_routes): PyTorch datasets, models, train routes, predict routes
-- [scikit_routes/](/scikit_routes): classical ML pipelines
 - [analysis/](/analysis): plotting and metric-analysis scripts
 - [ensemble/](/ensemble): ensemble and voting experiments
 - [maintenance/](/maintenance): repository and artifact maintenance helpers
@@ -237,7 +236,7 @@ python3 benchmarking/run.py
 python3 benchmarking/create_metadata.py
 ```
 
-- `benchmarking/run.py` collects predictions from `predict_serm_w2v_aap.py`, `predict_serm_w2v_sp`, `predict_rf_model.py` and `predict_openai` and stores all predictions from all models for all bench samples into `internal_data/results_cache.json`. Runs all samples contained in `internal_data/manifest_bench.csv`. <br>
+- `benchmarking/run.py` is a legacy runner that stores predictor outputs for all samples in `internal_data/results_cache.json`. It runs on `internal_data/manifest_bench.csv`. <br>
 - OpenAI-Calls are capped by `MAX_OPENAI_CALLS`. Only a random subset of size around this count is being processed to minimize cost. <br>
 - `create_metadata.py` extracts success rate of each model for each emotion from `internal_data/results_cache.json` and stores them into `internal_data/models_accuracy.json`. <br>
 
