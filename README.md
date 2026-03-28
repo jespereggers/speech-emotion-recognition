@@ -15,8 +15,8 @@ The current workflow for the creation of every pipeline:
 
 Further guides:
 
-- [human/README.md](/home/jesper/vocal-emo-classifiers/human/README.md): human-study workflow and file formats
-- [analysis/README.md](/home/jesper/vocal-emo-classifiers/analysis/README.md): plotting and statistics utilities
+- [human/README.md](/human/README.md): human-study workflow and file formats
+- [analysis/README.md](/analysis/README.md): plotting and statistics utilities
 
 
 ## What Is In Scope
@@ -38,11 +38,11 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-The project reads [OpenSMILE](https://github.com/audeering/opensmile/releases/tag/v3.0.0) locations from [config.py](/home/jesper/vocal-emo-classifiers/config.py). Adjust `OPENSMILE_BIN_PATH` and `OPENSMILE_CONF_PATH` before running `create_emb.py` for SMILE features.
+The project reads [OpenSMILE](https://github.com/audeering/opensmile/releases/tag/v3.0.0) locations from [config.py](/config.py). Adjust `OPENSMILE_BIN_PATH` and `OPENSMILE_CONF_PATH` before running `create_emb.py` for SMILE features.
 
 ## Dataset Setup
 
-Load training and eval corpoa under `training/` in the layouts expected by [create_index.py](/home/jesper/vocal-emo-classifiers/create_index.py).
+Load training and eval corpoa under `training/` in the layouts expected by [create_index.py](/create_index.py).
 
 The fetch script auto-downloads, unpacks and arranges `RAVDESS`, `CREMA-D`, `EmoDB`, `TESS`, and `IEMOCAP`:
 
