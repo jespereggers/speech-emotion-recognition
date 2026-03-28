@@ -58,156 +58,177 @@ The helper supports either all datasets or only selected ones:
 
 ## Core Workflow
 
-```bash
-(
-python3 benchmarking/create_snapshot.py $RANDOM && \
-python3 cleanup.py && \
-python3 create_index.py && \
-python3 normalize_data.py && \
-python3 split_bench_data.py && \
-python3 opensmile/create_features.py && \
-python3 opensmile/combine_features.py && \
-python3 train_serm_w2v_aap.py && \
-python3 train_serm_w2v_sp.py && \
-python3 train_rf_model.py && \
-python3 benchmarking/run.py && \
-python3 benchmarking/create_metadata.py && \
-python3 benchmarking/create_snapshot.py $RANDOM
-) 2>&1 | tee run.log
+Example of a full run:
 
-```
-- `cleanup.py` stores files in `internal_data/` as a snapshot into `snapshots/` and clears caches, manifest, preprocessed data and more. <br>
-All other files explained below.
-
-### Data Preprocessing
-
-- <ins>Create and normalize training data</ins>
 ```bash
 python3 create_index.py
-python3 normalize_data.py
-python3 split_bench_data.py
+python3 create_manifest.py config/emocorpus.json
+python3 create_hbr_emb.py hbr_default
+python3 train_model.py 1d_cnn_gaps hbr_default hbr_cnn_gaps_emocorpus
+python3 bench.py hbr_cnn_gaps_emocorpus
 ```
-`create_index.py` maps paths to training data in `training/` to their according emotion label. Stored in `internal_data/index.csv`. <br>
 
-`normalize_data` creates a 16kHz, mono and normmalized and segmentates volume pendant to all entries in the index. Produces `internal_data/manifest.csv' and stores segmentated samples in `internal_data/normalized/`. <br>
+### 1. Generate normalized sample index
 
-`split_bench_data` removes 10% of previous training data entries from `internal_data/manifest.csv` and creates a new `internal_data/manifest_bench.csv` for samples dedicated for benchmarking only.
-
-- <ins>Create OpenSMILE Features (req. for Route RF)</ins>
 ```bash
-python3 opensmile/create_features.py
-python3 opensmile/combine_features.py
+python3 create_index.py
 ```
-`create_features.py` stores a metadata for every manifest-entry into in `/internal_data/opensmile/features/<file-id>.arff`. For processing data, OpenSMILE runs its `emobase.conf`. <br>
 
-`combine_features.py` processes all feature-files and merges them into `internal_data/opensmile/features.csv`.
+This scans `training/`, normalizes raw audio into `internal_data/normalized/`, and writes `internal_data/index.csv`.
 
-- <ins>Create embeddings / features for the current framework</ins>
+Optionally, a JSON configuration can be provided for restricting the scope of scan by specific labels or sources:
+
 ```bash
-python3 create_emb.py hbr hbr_default
-python3 create_emb.py w2v w2v_default
-python3 create_emb.py spc spc_default
-python3 create_emb.py smile smile_emobase --config emobase/emobase.conf
+python3 create_index.py config/emodb.json
 ```
-`create_emb.py` is the canonical dispatcher for current embedding creators. The individual scripts
-`create_hbr_emb.py`, `create_w2v_emb.py`, `create_spc_emb.py` and `create_smile_features.py`
-remain available as compatibility wrappers.
 
-## SERM-W2V-AAP (CNN + W2V Encoding + Adaptive Average Pooling)
+Those configurations are most commonly used in step 2 and explained there. If no configuration is provided, `config.py` holds the default reference. 
 
-- <ins>Train SERM-W2V-AAP</ins>
+### 2. Generate the train/bench split
+
 ```bash
-python3 train_serm_w2v_aap.py
+python3 create_manifest.py config/emocorpus.json
 ```
-`train_serm_w2v_aap` calls `torch_routes/precompute_w2v.py` for precomputing training data. Then calls `torch_routes/train_w2v_app.py` to perform training, which runs AAP.<br>
 
-- <ins>Conduct speech-emotion-recognition</ins>
+This writes:
+- `internal_data/manifest.csv`
+- `internal_data/bench.csv`
+
+#### Manifest Config Format
+
+`create_manifest.py` reads a JSON config from `config/*.json`.
+
+Supported keys:
+
+- `LABELS`
+  Canonical emotion labels to keep. If omitted or empty, all labels from the indexed data are eligible.
+
+- `SOURCES`
+  Dataset sources to include. These are normalized to lowercase with `-` converted to `_`.
+  Supported values in the current codebase are:
+  `tess`, `iemocap`, `ravdess`, `crema_d`, `emodb`, `custom`.
+
+- `LABEL_MAX`
+  Optional integer cap per label after filtering. Useful for limiting dataset size or forcing smaller balanced experiments.
+
+- `BENCH_RATIO`
+  Optional float in `(0, 1)`. Only used with `speaker_disjoint`. Default is `0.10`.
+
+- `features` or `FEATURES`
+  Optional feature flags.
+
+Supported feature flags:
+
+- `equalize_emos`
+  Caps every remaining class to the minimum class count after filtering.
+
+- `speaker_disjoint`
+  Uses a speaker-disjoint train/bench split instead of the default sample-hash split.
+
+Example:
+
+```json
+{
+  "LABELS": ["angry", "happy", "neutral", "sad", "fearful", "disgust"],
+  "SOURCES": ["tess", "iemocap", "ravdess", "crema_d"],
+  "features": ["equalize_emos", "speaker_disjoint"],
+  "BENCH_RATIO": 0.10
+}
+```
+
+### 3. Generate features
+
+1. Set up folder for embeddings
+Create folder in `internal_data\embeddings`, add `config.json`. This folder name is the embedding-id in subsequent commands.
+
+Supported embedding types:
+- `W2V`: wav2vec 
+- `HBR`: HuBERT
+- `SPC`: Log-Mel Spectrograms
+- `SMILE`: openSMILE
+
+Templates for each configuration are found in `config/embeddings`. openSMILE does not require a configuration, but loads the feature set configuration according to the reference in `config.py`.
+
+2. Run feature generator
+
 ```bash
-python3 predict_serm_w2v_app.py <input .wav-path>
+python3 create_hbr_emb.py <embedding-id>
 ```
 
-## SERM-W2V-SP (CNN + W2V Encoding + Statistical Pooling)
+### 4. Train the model
 
-Keeps CNN head, precomputes wav2vec2 embeddings, trains a 1D temporal CNN with statistics pooling. 
-
-- <ins>Train SERM-W2V-SP</ins>
 ```bash
-python3 train_serm_w2v_sp.py
+python3 train_model.py <model-type> <embedding-id> <model-name>
 ```
-`train_serm_w2v_sp` also calls `torch_routes/precompute_w2v.py` for precomputing training data. Then calls `torch_routes/train_w2v_sp.py` to perform training, which runs SP. <br>
 
-- <ins>Conduct speech-emotion-recognition</ins>
+Each training run creates `models/<model_name>/` and stores:
+
+- `model.pth`
+- `meta.json`
+- a copy of the active `manifest.csv`
+- a copy of the active `bench.csv`
+
+Model-types currently supported by `train_model.py`:
+
+- `smile_mlp`
+- `smile_svm`
+- `1d_mlp_gap`
+- `1d_cnn_gap`
+- `1d_cnn_gaps`
+- `1d_cnn_lstm_gaps`
+- `1d_cnn_gaps_ft`
+- `1d_cnn_trns_gaps_ft`
+- `spc_cnn_gap`
+- `spc_cnn_gaps`
+- `spc_cnnmid_gaps`
+- `spc_cnndeep_gaps`
+- `spc_cnnres_gaps`
+- `spc_cnn_lstm_gaps`
+- `spc_cnn_trns_gaps`
+- `spc_resnet_gaps`
+- `spc_resnet_lstm_gaps`
+- `spc_resnetsmall_gaps`
+
+Examples:
+
 ```bash
-python3 predict_serm_w2v_sp.py <input .wav-path>
+python3 train_model.py 1d_cnn_gaps hbr_default hbr_cnn_gaps_emocorpus
+python3 train_model.py 1d_cnn_gaps w2v_default w2v_cnn_gaps_emocorpus
+python3 train_model.py spc_resnet_gaps spc_default spc_resnet_gaps_emocorpus
+python3 train_model.py smile_mlp smile_emobase smile_mlp_emocorpus
 ```
 
-## SERM-W2V-ATTN (CNN + W2V Encoding + Attention Pooling)
+### 5. Benchmark the trained model
 
-Adds an attention pooling layer to weight informative frames instead of averaging/statistics, keeping the same wav2vec2 encoder and temporal CNN trunk.
-
-- Train SERM-W2V-ATTN
 ```bash
-python3 train_serm_w2v_attn.py
-```
-`train_serm_w2v_attn` calls `torch_routes/precompute_w2v.py` for precomputing training data, then `torch_routes/train_w2v_attn.py` to train with masked attention pooling.
-
-- Conduct speech-emotion-recognition
-```bash
-python3 predict_serm_w2v_attn.py <input .wav-path>
+python3 bench.py hbr_cnn_gaps_emocorpus
 ```
 
-## SERM-W2V-ATTN-NCA-RF (ATTN features + NCA + RF)
+This writes:
 
-Runs the same wav2vec2 encoder and attention-pooled CNN trunk as SERM-W2V-ATTN to produce clip‑level vectors, then applies Neighborhood Components Analysis (NCA, regularized) for supervised dimensionality reduction and trains a Random Forest classifier on top.
+- `models/<model_id>/benchmarks.json`
+- `models/<model_id>/meta.json` extended with confusion/accuracy
 
-- Train full pipeline
-```bash
-python3 train_serm_w2v_attn_nca_rf.py
-```
 
-- Predict on a file
-```bash
-python3 predict_serm_w2v_attn_nca_rf.py <input .wav-path>
-```
+## Repository Map
 
-## SERM-Spec-Att-NCA-RF (Spectrogram 2D CNN + Attention + NCA + RF)
+- [config/](/config): dataset/filter manifests used by `create_manifest.py`
+- [scripts/](/scripts): thin CLI wrappers that define trainable route names
+- [torch_routes/](/torch_routes): PyTorch datasets, models, train routes, predict routes
+- [scikit_routes/](/scikit_routes): classical ML pipelines
+- [analysis/](/analysis): plotting and metric-analysis scripts
+- [ensemble/](/ensemble): ensemble and voting experiments
+- [maintenance/](/maintenance): repository and artifact maintenance helpers
+- [human/](/human): human-study tooling, aggregation, and visualizations
+- [human/README.md](/human/README.md): handoff notes for the human-study scripts and generated participant payloads
+- [training/](/training): local raw datasets, not part of repository handoff
+- [internal_data/](/internal_data): generated normalized audio, manifests, embeddings, not part of repository handoff
+- [models/](/models): trained models and benchmark outputs, not part of repository handoff
+- [benchmarking/](/benchmarking): legacy benchmark runner path
+- [opensmile/](/opensmile): older openSMILE preprocessing helpers kept for historical compatibility
 
-- Train full pipeline
-```bash
-python3 train_serm_spec_attn_nca_rf.py
-```
 
-- Predict on a file
-```bash
-python3 predict_serm_spec_attn_nca_rf.py <input .wav-path>
-```
 
-Notes:
-- Precomputes log-mel spectrograms for 655 ms, 16 kHz segments (64 mels, 64 frames),
-  trains a 2D CNN with spatial attention pooling, exports pooled clip-level features,
-  then fits NCA (+ optional L2 if available) and a Random Forest classifier.
-  Torchvision pretrained weights are optional; if unavailable offline, the model trains from scratch.
-
-## RF-Model (Supervised Learning w/ Random Forests)
-
-- <ins>Train RF-Model</ins>
-```bash
-python3 train_rf_model.py
-```
-`train_rf_model.py` calls `scikit_routes/train_default.py`. <br>
-
-- <ins>Conduct speech-emotion-recognition</ins>
-```bash
-python3 predict_rf_model.py <input .wav-path>
-```
-
-## OpenAI GPT-4o Audio (External ref.)
-
-- <ins>Conduct speech-emotion-recognition</ins>
-```bash
-python3 predict_openai.py <input .wav-path>
-```
-Prompts GPT-4o Audio with local speech file, req. `OPENAI KEY`.
 
 # Benchmarking
 - <ins>Run benchmark samples on all models, meassure accuracies</ins>
@@ -226,8 +247,9 @@ python3 benchmarking/create_snapshot.py <snap-id>
 ```
 - Stores all files from `internal_data/` into \<snap-id> folder in `snapshots/`. <br>
 
-# Ressources
-- <ins>Tmux usage</ins>
+## Ressources
+
+### Tmux usage
 
 Reccomended to run all operations in a dedicated tmux session. <br>
 
