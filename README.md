@@ -13,6 +13,12 @@ The current workflow for the creation of every pipeline:
 
 `create_index.py` -> `create_manifest.py` -> `create_emb.py` -> `train_model.py` -> `bench.py`
 
+Further guides:
+
+- [human/README.md](/home/jesper/vocal-emo-classifiers/human/README.md): human-study workflow and file formats
+- [analysis/README.md](/home/jesper/vocal-emo-classifiers/analysis/README.md): plotting and statistics utilities
+
+
 ## What Is In Scope
 
 The workflow with this framework will generate mutiple artifacts, found in:
