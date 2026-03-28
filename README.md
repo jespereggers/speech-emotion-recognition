@@ -52,6 +52,16 @@ The fetch script auto-downloads, unpacks and arranges `RAVDESS`, `CREMA-D`, `Emo
 [`TESS`](https://www.kaggle.com/datasets/ejlok1/toronto-emotional-speech-set-tess) and [`IEMOCAP`](https://www.kaggle.com/datasets/sangayb/iemocap/data)
 can be fetched via the Kaggle CLI. If you do not use Kaggle, place the archives at `downloads/TESS.zip` and `downloads/IEMOCAP.zip`.
 
+| Dataset | Source link | License | Expected storage |
+| --- | --- | --- | --- |
+| RAVDESS | https://zenodo.org/records/1188976 | CC BY-NC-SA 4.0 | ~567 MB |
+| CREMA-D | https://audeering.github.io/datasets/datasets/crema-d.html | ODbL v1.0 | ~593 MB |
+| TESS | https://borealisdata.ca/dataset.xhtml?persistentId=doi:10.5683/SP2/E8H2MF | CC BY-NC 4.0 | ~274 MB |
+| IEMOCAP | https://sail.usc.edu/iemocap/ | Data release agreement | ~1.4 GB |
+| EmoDB | https://emodb.bilderbar.info/download/ | CC0-1.0 | ~142 MB |
+
+Expected storage refers to the installed dataset size inside `training/`. During fetch/extraction, temporary peak storage can be higher because archives in `downloads/` and temporary unpack directories are used as well.
+
 The helper supports either all datasets or only selected ones:
 
 ```bash
@@ -230,8 +240,7 @@ This writes:
 - [models/](/models): trained models and benchmark outputs, not part of repository handoff
 - [benchmarking/](/benchmarking): legacy benchmark runner path
 
-
-
+  
 
 # Benchmarking
 - <ins>Run benchmark samples on all models, meassure accuracies</ins>
