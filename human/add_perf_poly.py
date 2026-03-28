@@ -2,7 +2,7 @@
 """
 Create a radar/polygon plot for human-study per-emotion accuracies.
 
-Reads: human/meta.json (created by create_human_meta.py)
+Reads: human/meta.json (created by add_overall_meta.py)
 Writes: human/perf_poly.png
 """
 
@@ -23,7 +23,7 @@ HUMAN_DIR = PROJECT_ROOT
 def main() -> int:
     meta_path = HUMAN_DIR / "meta.json"
     if not meta_path.exists():
-        raise SystemExit(f"human/meta.json not found. Run: python3 create_human_meta.py")
+        raise SystemExit(f"human/meta.json not found. Run: python3 add_overall_meta.py")
 
     meta = json.loads(meta_path.read_text(encoding="utf-8"))
     acc = meta.get("benchmarks", {}).get("accuracy")
@@ -92,4 +92,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
