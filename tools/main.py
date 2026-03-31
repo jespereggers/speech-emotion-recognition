@@ -1,8 +1,6 @@
 import hashlib
 import string
 
-from speechbrain.utils.text_to_sequence import lowercase
-
 BASE62 = string.digits + string.ascii_letters
 
 def sha256_base62(path: str, length: int = 8) -> str:
@@ -21,7 +19,7 @@ def sha256_base62(path: str, length: int = 8) -> str:
     base62_hash = "".join(reversed(chars))
 
     # deterministisch kürzen
-    return lowercase(base62_hash[:length])
+    return base62_hash[:length].lower()
 
 
 if __name__ == "__main__":
