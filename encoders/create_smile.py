@@ -12,7 +12,7 @@ import torch
 
 from config import OPENSMILE_BIN_PATH, OPENSMILE_CONF_PATH
 from encoders.common import EMB_ROOT, PROJECT_ROOT
-from torch_routes.common.data_utils import load_labels_df
+from torch_pipelines.common.data_utils import load_labels_df
 
 TMP_DIR = PROJECT_ROOT / "internal_data" / "tmp"
 MANIFEST_CSV = PROJECT_ROOT / "internal_data" / "manifest.csv"

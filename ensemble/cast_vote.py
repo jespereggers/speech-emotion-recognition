@@ -23,7 +23,7 @@ def load_meta(meta_path: Path):
 
 
 def resolve_predict_fn(model_name: str):
-    mod_name = f"torch_routes.predict_{model_name}"
+    mod_name = f"torch_pipelines.predict_{model_name}"
     mod = importlib.import_module(mod_name)
     if not hasattr(mod, "run"):
         raise AttributeError(f"{mod_name} has no run()")

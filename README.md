@@ -21,7 +21,7 @@ Further guides:
 
 ## What Is In Scope
 
-The workflow with this framework will generate mutiple artifacts, found in:
+The workflow with this framework will generate multiple artifacts, found in:
 
 - `training/`
 - `internal_data/`
@@ -40,17 +40,26 @@ pip install -r requirements.txt
 
 The project reads [OpenSMILE](https://github.com/audeering/opensmile/releases/tag/v3.0.0) locations from [config.py](/config.py). Adjust `OPENSMILE_BIN_PATH` and `OPENSMILE_CONF_PATH` before running `create_emb.py` for SMILE features.
 
-## Dataset Setup
-
-Load training and eval corpoa under `training/` in the layouts expected by [create_index.py](/create_index.py).
-
-The fetch script auto-downloads, unpacks and arranges `RAVDESS`, `CREMA-D`, `EmoDB`, `TESS`, and `IEMOCAP`:
+If dataset extraction fails because `unzip` is missing, install it with:
 
 ```bash
-./scripts/fetch_datasets.sh all
+sudo apt-get install -y unzip
 ```
-[`TESS`](https://www.kaggle.com/datasets/ejlok1/toronto-emotional-speech-set-tess) and [`IEMOCAP`](https://www.kaggle.com/datasets/sangayb/iemocap/data)
-can be fetched via the Kaggle CLI. If you do not use Kaggle, place the archives at `downloads/TESS.zip` and `downloads/IEMOCAP.zip`.
+
+## Dataset Setup
+
+Load training and eval corpora under `training/` in the layouts expected by [create_index.py](/create_index.py).
+
+The fetch script auto-downloads, unpacks and arranges `RAVDESS`, `CREMA-D`, and `EmoDB`:
+
+```bash
+./fetch_datasets.sh all
+```
+`TESS` must currently be installed manually because the user needs to consent to the dataset rules. Download the ZIP from
+https://borealisdata.ca/dataset.xhtml?persistentId=doi:10.5683/SP2/E8H2MF
+and unpack it into `training/TESS/`.
+
+`IEMOCAP` is not handled by `fetch_datasets.sh` at the moment.
 
 | Dataset | Source link | License | Expected storage |
 | --- | --- | --- | --- |
@@ -62,13 +71,12 @@ can be fetched via the Kaggle CLI. If you do not use Kaggle, place the archives 
 
 Expected storage refers to the installed dataset size inside `training/`. During fetch/extraction, temporary peak storage can be higher because archives in `downloads/` and temporary unpack directories are used as well.
 
-The helper supports either all datasets or only selected ones:
+The helper supports either all three auto-installable datasets or only selected ones:
 
 ```bash
-./scripts/fetch_datasets.sh all
-./scripts/fetch_datasets.sh ravdess
-./scripts/fetch_datasets.sh ravdess emodb
-./scripts/fetch_datasets.sh tess iemocap
+./fetch_datasets.sh all
+./fetch_datasets.sh ravdess
+./fetch_datasets.sh ravdess emodb
 ```
 
 ## Core Workflow
@@ -153,8 +161,11 @@ Example:
 
 ### 3. Generate features
 
-1. Set up folder for embeddings
-Create folder in `internal_data\embeddings`, add `config.json`. This folder name is the embedding-id in subsequent commands.
+1. Choose an embedding id
+
+The feature creators write into `internal_data/embeddings/<embedding-id>/`. If the
+folder or `config.json` does not exist yet, it is created automatically. This
+folder name is the embedding id in subsequent commands.
 
 Supported embedding types:
 - `W2V`: wav2vec 
@@ -228,8 +239,8 @@ This writes:
 ## Repository Map
 
 - [config/](/config): dataset/filter manifests used by `create_manifest.py`
-- [scripts/](/scripts): training wrappers and repository helpers
-- [torch_routes/](/torch_routes): PyTorch datasets, models, train routes, predict routes
+- [torch_pipelines/](/torch_pipelines): PyTorch datasets, models, train routes, predict routes
+- [torch_routes/](/torch_routes): compatibility shim for older imports; new code should use `torch_pipelines`
 - [analysis/](/analysis): plotting and metric-analysis scripts
 - [ensemble/](/ensemble): ensemble and voting experiments
 - [maintenance/](/maintenance): repository and artifact maintenance helpers
@@ -243,27 +254,34 @@ This writes:
   
 
 # Benchmarking
-- <ins>Run benchmark samples on all models, meassure accuracies</ins>
+
+The current benchmark workflow is:
+
 ```bash
-python3 benchmarking/run.py
-python3 benchmarking/create_metadata.py
+python3 bench.py <model-id>
 ```
 
-- `benchmarking/run.py` is a legacy runner that stores predictor outputs for all samples in `internal_data/results_cache.json`. It runs on `internal_data/manifest_bench.csv`. <br>
-- OpenAI-Calls are capped by `MAX_OPENAI_CALLS`. Only a random subset of size around this count is being processed to minimize cost. <br>
-- `create_metadata.py` extracts success rate of each model for each emotion from `internal_data/results_cache.json` and stores them into `internal_data/models_accuracy.json`. <br>
+This evaluates one trained model on its model-local `bench.csv` and writes:
 
-- <ins>Create Snapshot</ins>
+- `models/<model-id>/benchmarks.json`
+- `models/<model-id>/meta.json` extended with confusion and accuracy metrics
+
+The files under [benchmarking/](/benchmarking) are retained only for historical
+reference. In particular, `benchmarking/run.py` is deprecated and now exits with
+a message pointing to `bench.py`.
+
+<ins>Create Snapshot</ins>
 ```bash
 python3 benchmarking/create_snapshot.py <snap-id>
 ```
-- Stores all files from `internal_data/` into \<snap-id> folder in `snapshots/`. <br>
+- Stores legacy benchmarking state from `internal_data/` into a `<snap-id>`
+  folder in `snapshots/`. This is not part of the main current workflow. <br>
 
-## Ressources
+## Resources
 
 ### Tmux usage
 
-Reccomended to run all operations in a dedicated tmux session. <br>
+Recommended to run longer operations in a dedicated tmux session. <br>
 
 ```bash
 tmux new -s <id> # start session

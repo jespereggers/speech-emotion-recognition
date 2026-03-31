@@ -8,7 +8,7 @@ import torch
 import torchaudio
 
 from encoders.common import EMB_ROOT, ensure_embedding_dir, load_index, resolve_path
-from torch_routes.wav2vec_encoder import Wav2VecEncoder
+from torch_pipelines.wav2vec_encoder import Wav2VecEncoder
 
 
 def load_config(cfg_dir: Path) -> Dict[str, Any]:
