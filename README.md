@@ -55,18 +55,16 @@ The fetch script auto-downloads, unpacks and arranges `RAVDESS`, `CREMA-D`, and 
 ```bash
 ./fetch_datasets.sh all
 ```
-`TESS` must currently be installed manually because the user needs to consent to the dataset rules. Download the ZIP from
-https://borealisdata.ca/dataset.xhtml?persistentId=doi:10.5683/SP2/E8H2MF
-and unpack it into `training/TESS/`.
+`TESS` requires the user to consent to its rules, you can extend the availability of training data by downloading and unpacking [TESS ZIP](https://borealisdata.ca/dataset.xhtml?persistentId=doi:10.5683/SP2/E8H2MF) as `training/TESS/`.
 
-`IEMOCAP` is not handled by `fetch_datasets.sh` at the moment.
+The access to `IEMOCAP` is explained [here](https://sail.usc.edu/iemocap/iemocap_release.htm). It should be downloaded and unpacked as `training/TESS/`.
 
 | Dataset | Source link | License | Expected storage |
 | --- | --- | --- | --- |
 | RAVDESS | https://zenodo.org/records/1188976 | CC BY-NC-SA 4.0 | ~567 MB |
 | CREMA-D | https://audeering.github.io/datasets/datasets/crema-d.html | ODbL v1.0 | ~593 MB |
 | TESS | https://borealisdata.ca/dataset.xhtml?persistentId=doi:10.5683/SP2/E8H2MF | CC BY-NC 4.0 | ~274 MB |
-| IEMOCAP | https://sail.usc.edu/iemocap/ | Data release agreement | ~1.4 GB |
+| IEMOCAP | https://sail.usc.edu/iemocap/iemocap_release.htm | Data release agreement | ~1.4 GB |
 | EmoDB | https://emodb.bilderbar.info/download/ | CC0-1.0 | ~142 MB |
 
 Expected storage refers to the installed dataset size inside `training/`. During fetch/extraction, temporary peak storage can be higher because archives in `downloads/` and temporary unpack directories are used as well.
@@ -184,10 +182,10 @@ python3 create_emb.py hbr <embedding-id>
 ### 4. Train the model
 
 ```bash
-python3 train_model.py <model-type> <embedding-id> <model-name>
+python3 train_model.py <model-type> <embedding-id> <model-id>
 ```
 
-Each training run creates `models/<model_name>/` and stores:
+Each training run creates `models/<model-id>/` and stores:
 
 - `model.pth`
 - `meta.json`
@@ -227,13 +225,13 @@ python3 train_model.py smile_mlp smile_emobase smile_mlp_emocorpus
 ### 5. Benchmark the trained model
 
 ```bash
-python3 bench.py hbr_cnn_gaps_emocorpus
+python3 bench.py <model-id>
 ```
 
 This writes:
 
-- `models/<model_id>/benchmarks.json`
-- `models/<model_id>/meta.json` extended with confusion/accuracy
+- `models/<model-id>/benchmarks.json`
+- `models/<model-id>/meta.json` extended with confusion/accuracy
 
 
 ## Repository Map
@@ -283,10 +281,11 @@ python3 benchmarking/create_snapshot.py <snap-id>
 
 Recommended to run longer operations in a dedicated tmux session. <br>
 
+Ctrl-b -> release -> d to leave session.
+
 ```bash
 tmux new -s <id> # start session
 tmux attach -t <id> # open running session
 tmux ls # shows active sessions
 tmux kill-server # remove all session
 ```
-Ctrl-b → release → d to leave session.
