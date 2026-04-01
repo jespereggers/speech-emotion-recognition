@@ -38,26 +38,32 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-The project reads [OpenSMILE](https://github.com/audeering/opensmile/releases/tag/v3.0.0) locations from [config.py](/config.py). Adjust `OPENSMILE_BIN_PATH` and `OPENSMILE_CONF_PATH` before running `create_emb.py` for SMILE features.
+If you indend to create and run openSMILE-based SER-Pipelines: 
+- The project reads [OpenSMILE](https://github.com/audeering/opensmile/releases/tag/v3.0.0) locations from [config.py](/config.py). Adjust `OPENSMILE_BIN_PATH` and `OPENSMILE_CONF_PATH` before running `create_emb.py` for SMILE features.
 
-If dataset extraction fails because `unzip` is missing, install it with:
+Also ensure the following system dependencies are available:
 
 ```bash
 sudo apt-get install -y unzip
+sudo apt-get install -y ffmpeg unzip curl git git-lfs
+git lfs install
 ```
 
 ## Dataset Setup
 
 Load training and eval corpora under `training/` in the layouts expected by [create_index.py](/create_index.py).
 
-The fetch script auto-downloads, unpacks and arranges `RAVDESS`, `CREMA-D`, and `EmoDB`:
+The fetch script auto-downloads, unpacks and arranges `RAVDESS`, `CREMA-D`, and `EmoDB` on WSL:
 
 ```bash
 ./fetch_datasets.sh all
 ```
-`TESS` requires the user to consent to its rules, you can extend the availability of training data by downloading and unpacking [TESS ZIP](https://borealisdata.ca/dataset.xhtml?persistentId=doi:10.5683/SP2/E8H2MF) as `training/TESS/`.
 
-The access to `IEMOCAP` is explained [here](https://sail.usc.edu/iemocap/iemocap_release.htm). It should be downloaded and unpacked as `training/TESS/`.
+If not running on WSL environment, download and unpack the datasets manually from the sources below. Load them into the `training`-folder with their according dataset-names.
+
+- `TESS` requires the user to consent to its rules, you can extend the availability of training data by downloading and unpacking [TESS ZIP](https://borealisdata.ca/dataset.xhtml?persistentId=doi:10.5683/SP2/E8H2MF) into `training/TESS/`.
+
+- The access to `IEMOCAP` is explained [here](https://sail.usc.edu/iemocap/iemocap_release.htm). It should be downloaded and unpacked into `training/TESS/`.
 
 | Dataset | Source link | License | Expected storage |
 | --- | --- | --- | --- |
