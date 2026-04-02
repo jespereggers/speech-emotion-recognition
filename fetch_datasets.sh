@@ -4,6 +4,7 @@ set -euo pipefail
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TRAINING_DIR="$PROJECT_ROOT/training"
 DOWNLOADS_DIR="$PROJECT_ROOT/downloads"
+KEEP_ARCHIVES=0
 
 mkdir -p "$TRAINING_DIR" "$DOWNLOADS_DIR"
 
@@ -22,6 +23,66 @@ die() {
 
 need_cmd() {
   command -v "$1" >/dev/null 2>&1 || die "Missing required command: $1"
+}
+
+validate_archive() {
+  local archive="$1"
+  case "$archive" in
+    *.zip)
+      need_cmd unzip
+      unzip -tq "$archive" >/dev/null 2>&1
+      ;;
+    *.tar.gz|*.tgz)
+      need_cmd tar
+      tar -tzf "$archive" >/dev/null 2>&1
+      ;;
+    *.tar)
+      need_cmd tar
+      tar -tf "$archive" >/dev/null 2>&1
+      ;;
+    *)
+      return 1
+      ;;
+  esac
+}
+
+download_file() {
+  local url="$1"
+  local archive="$2"
+  local tmp="${archive}.part"
+  rm -f "$tmp"
+  curl -fL "$url" -o "$tmp"
+  mv "$tmp" "$archive"
+}
+
+ensure_valid_download() {
+  local archive="$1"
+  local url="$2"
+  local label="$3"
+
+  if [ -f "$archive" ]; then
+    if validate_archive "$archive"; then
+      log "Reusing cached $label archive at $archive"
+      return
+    fi
+    warn "Cached $label archive is invalid; removing and downloading again."
+    rm -f "$archive"
+  fi
+
+  log "Downloading $label"
+  download_file "$url" "$archive"
+  validate_archive "$archive" || die "$label archive download is invalid: $archive"
+}
+
+cleanup_archive() {
+  local archive="$1"
+  if [ "$KEEP_ARCHIVES" -eq 1 ]; then
+    return
+  fi
+  if [ -f "$archive" ]; then
+    rm -f "$archive"
+    log "Removed cached archive $archive"
+  fi
 }
 
 extract_archive() {
@@ -59,12 +120,7 @@ fetch_ravdess() {
   fi
 
   need_cmd curl
-  if [ ! -f "$archive" ]; then
-    log "Downloading RAVDESS"
-    curl -L "$url" -o "$archive"
-  else
-    log "Reusing cached RAVDESS archive at $archive"
-  fi
+  ensure_valid_download "$archive" "$url" "RAVDESS"
 
   local tmp
   tmp="$(mktemp -d)"
@@ -77,6 +133,7 @@ fetch_ravdess() {
   mkdir -p "$target"
   find "$(dirname "$actor_dir")" -maxdepth 1 -type d -name 'Actor_*' -exec mv {} "$target/" \;
   rm -rf "$tmp"
+  cleanup_archive "$archive"
   log "Installed RAVDESS into $target"
 }
 
@@ -90,6 +147,7 @@ fetch_cremad() {
   fi
 
   need_cmd git
+  git lfs version >/dev/null 2>&1 || die "git-lfs is required for CREMA-D. Run: git lfs install"
   if [ ! -d "$target/.git" ]; then
     log "Cloning CREMA-D repository"
     git clone --filter=blob:none --sparse "$repo" "$target"
@@ -100,12 +158,8 @@ fetch_cremad() {
   git -C "$target" sparse-checkout init --cone >/dev/null 2>&1 || true
   git -C "$target" sparse-checkout set AudioWAV
 
-  if git lfs version >/dev/null 2>&1; then
-    git -C "$target" lfs install --local >/dev/null 2>&1 || true
-    git -C "$target" lfs pull --include="AudioWAV/*"
-  else
-    warn "git-lfs not available. CREMA-D clone exists, but AudioWAV payload may be incomplete."
-  fi
+  git -C "$target" lfs install --local >/dev/null 2>&1 || true
+  git -C "$target" lfs pull --include="AudioWAV/*"
 
   log "Installed CREMA-D into $target"
 }
@@ -169,12 +223,7 @@ fetch_emodb() {
   fi
 
   need_cmd curl
-  if [ ! -f "$archive" ]; then
-    log "Downloading EmoDB"
-    curl -L "$url" -o "$archive"
-  else
-    log "Reusing cached EmoDB archive at $archive"
-  fi
+  ensure_valid_download "$archive" "$url" "EmoDB"
 
   local tmp
   tmp="$(mktemp -d)"
@@ -198,26 +247,40 @@ fetch_emodb() {
 
   generate_emodb_csv "$target"
   rm -rf "$tmp"
+  cleanup_archive "$archive"
   log "Installed EmoDB into $target"
 }
 
 usage() {
   cat <<'EOF'
-Usage: ./fetch_datasets.sh [all|ravdess|crema-d|emodb]...
+Usage: ./fetch_datasets.sh [--keep-archives] [all|ravdess|crema-d|emodb]...
 
 Examples:
   ./fetch_datasets.sh all
   ./fetch_datasets.sh ravdess crema-d emodb
+  ./fetch_datasets.sh --keep-archives all
 EOF
 }
 
 main() {
-  if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
-    usage
-    exit 0
-  fi
+  local args=("$@")
+  local targets=()
 
-  local targets=("$@")
+  for arg in "${args[@]}"; do
+    case "$arg" in
+      -h|--help)
+        usage
+        exit 0
+        ;;
+      --keep-archives)
+        KEEP_ARCHIVES=1
+        ;;
+      *)
+        targets+=("$arg")
+        ;;
+    esac
+  done
+
   if [ "${#targets[@]}" -eq 0 ] || [ "${targets[0]}" = "all" ]; then
     targets=(ravdess crema-d emodb)
   fi

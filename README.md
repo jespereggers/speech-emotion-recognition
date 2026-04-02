@@ -44,7 +44,6 @@ If you indend to create and run openSMILE-based SER-Pipelines:
 Also ensure the following system dependencies are available:
 
 ```bash
-sudo apt-get install -y unzip
 sudo apt-get install -y ffmpeg unzip curl git git-lfs
 git lfs install
 ```
@@ -53,17 +52,20 @@ git lfs install
 
 Load training and eval corpora under `training/` in the layouts expected by [create_index.py](/create_index.py).
 
-The fetch script auto-downloads, unpacks and arranges `RAVDESS`, `CREMA-D`, and `EmoDB` on WSL:
+The fetch script auto-downloads, unpacks and arranges `RAVDESS`, `CREMA-D`, and `EmoDB` on WSL. 
+Run this command:
 
 ```bash
-./fetch_datasets.sh all
+bash fetch_datasets.sh all
 ```
+
+By default, downloaded ZIP archives in `downloads/` are removed after successful installation to save storage. To keep them for reuse, pass `--keep-archives`.
 
 If not running on WSL environment, download and unpack the datasets manually from the sources below. Load them into the `training`-folder with their according dataset-names.
 
 - `TESS` requires the user to consent to its rules, you can extend the availability of training data by downloading and unpacking [TESS ZIP](https://borealisdata.ca/dataset.xhtml?persistentId=doi:10.5683/SP2/E8H2MF) into `training/TESS/`.
 
-- The access to `IEMOCAP` is explained [here](https://sail.usc.edu/iemocap/iemocap_release.htm). It should be downloaded and unpacked into `training/TESS/`.
+- The access to `IEMOCAP` is explained [here](https://sail.usc.edu/iemocap/iemocap_release.htm). It should be downloaded and unpacked into `training/IEMOCAP/`.
 
 | Dataset | Source link | License | Expected storage |
 | --- | --- | --- | --- |
@@ -78,9 +80,10 @@ Expected storage refers to the installed dataset size inside `training/`. During
 The helper supports either all three auto-installable datasets or only selected ones:
 
 ```bash
-./fetch_datasets.sh all
-./fetch_datasets.sh ravdess
-./fetch_datasets.sh ravdess emodb
+bash fetch_datasets.sh all
+bash fetch_datasets.sh ravdess
+bash fetch_datasets.sh ravdess emodb
+bash fetch_datasets.sh --keep-archives all
 ```
 
 ## Core Workflow
@@ -165,13 +168,13 @@ Example:
 
 ### 3. Generate features
 
-1. Choose an embedding id
+1. Choose `<emb-type>`
 
 The feature creators write into `internal_data/embeddings/<embedding-id>/`. If the
 folder or `config.json` does not exist yet, it is created automatically. This
 folder name is the embedding id in subsequent commands.
 
-Supported embedding types:
+Supported `<emb-type>`-flags:
 - `W2V`: wav2vec 
 - `HBR`: HuBERT
 - `SPC`: Log-Mel Spectrograms
@@ -182,13 +185,15 @@ Templates for each configuration are found in `config/embeddings`. Routes based 
 2. Run feature generator
 
 ```bash
-python3 create_emb.py hbr <embedding-id>
+python3 create_emb.py <emb-type> <emb-id>
 ```
+
+You can choose any unique name as `<emb-id>`.
 
 ### 4. Train the model
 
 ```bash
-python3 train_model.py <model-type> <embedding-id> <model-id>
+python3 train_model.py <model-type> <emb-id> <model-id>
 ```
 
 Each training run creates `models/<model-id>/` and stores:
@@ -198,26 +203,26 @@ Each training run creates `models/<model-id>/` and stores:
 - a copy of the active `manifest.csv`
 - a copy of the active `bench.csv`
 
-Model-types currently supported by `train_model.py`:
+Selection of model-types currently supported by `train_model.py`:
 
-- `smile_mlp`
-- `smile_svm`
-- `1d_mlp_gap`
-- `1d_cnn_gap`
-- `1d_cnn_gaps`
-- `1d_cnn_lstm_gaps`
-- `1d_cnn_gaps_ft`
-- `1d_cnn_trns_gaps_ft`
-- `spc_cnn_gap`
-- `spc_cnn_gaps`
-- `spc_cnnmid_gaps`
-- `spc_cnndeep_gaps`
-- `spc_cnnres_gaps`
-- `spc_cnn_lstm_gaps`
-- `spc_cnn_trns_gaps`
-- `spc_resnet_gaps`
-- `spc_resnet_lstm_gaps`
-- `spc_resnetsmall_gaps`
+| `<model-type>` | Architecture (short) | Input | Core modules (high-level) | Pooling |
+|---:|---|---|---|---|
+| `smile_mlp` | SMILE-MLP | SMILE | openSMILE features + MLP head | None |
+| `smile_svm` | SMILE-SVM | SMILE | openSMILE features + SVM | None |
+| `1d_mlp_gap` | 1D-MLP-GAP | W2V/HBR | 1×1 projection + MLP head | GAP |
+| `1d_cnn_gap` | 1D-CNN-GAP | W2V/HBR | 1D CNN trunk + MLP head | GAP |
+| `1d_cnn_gaps` | 1D-CNN-GAPS | W2V/HBR | 1D CNN trunk + MLP head | GAPS |
+| `1d_cnn_lstm_gaps` | 1D-CNN-LSTM-GAPS | W2V/HBR | 1D CNN trunk + BiLSTM + MLP head | GAPS |
+| `1d_cnn_gaps_ft` | 1D-CNN-GAPS-FT | WAV | Wav2Vec2 encoder (fine-tuned) + MLP head | GAPS |
+| `spc_cnn_gap` | SPC-CNN-GAP | SPC | 2D CNN trunk (3 conv) + MLP head | GAP |
+| `spc_cnn_gaps` | SPC-CNN-GAPS | SPC | 2D CNN trunk (3 conv) + MLP head | GAPS |
+| `spc_cnnmid_gaps` | SPC-CNNMid-GAPS | SPC | 2D CNN trunk (8 conv) + MLP head | GAPS |
+| `spc_cnndeep_gaps` | SPC-CNNDeep-GAPS | SPC | 2D CNN trunk (20 conv) + MLP head | GAPS |
+| `spc_cnnres_gaps` | SPC-CNNRes-GAPS | SPC | Shallow residual CNN + MLP head | GAPS |
+| `spc_cnn_lstm_gaps` | SPC-CNN-LSTM-GAPS | SPC | 2D CNN trunk + BiLSTM + MLP head | GAPS |
+| `spc_resnet_gaps` | SPC-ResNet-GAPS | SPC | ResNet18 backbone + MLP head | GAPS |
+| `spc_resnet_lstm_gaps` | SPC-ResNet-LSTM-GAPS | SPC | ResNet18 backbone + BiLSTM + MLP head | GAPS |
+| `spc_resnetsmall_gaps` | SPC-ResNetSmall-GAPS | SPC | Shallow residual CNN (compact) + MLP head | GAPS |
 
 Examples:
 
