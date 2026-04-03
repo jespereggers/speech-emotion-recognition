@@ -18,7 +18,7 @@ mkdir <participant-id>
 python3 add_bench.py <participant-id>
 ```
 
-Creates a balanced human-study `bench.csv` in `human/<name>/`. Sample count is controlled by `DEFAULT_N` inside the script.
+Creates the source- and label-balanced `bench.csv` set, then stores it into `human/<name>/`. Sample count is controlled by `DEFAULT_N` inside the script.
 
 ### 2. Generate audio challenge
 
