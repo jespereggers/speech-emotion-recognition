@@ -6,7 +6,6 @@ from typing import Iterable
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 MODELS_DIR = PROJECT_ROOT / "models"
-LEGACY_LABELS_PATH = PROJECT_ROOT / "config" / "labels.json"
 
 
 def _normalize_labels(labels: Iterable[object] | None) -> list[str]:
@@ -21,16 +20,6 @@ def _normalize_labels(labels: Iterable[object] | None) -> list[str]:
         seen.add(label)
         out.append(label)
     return out
-
-
-def _load_legacy_labels() -> list[str]:
-    if not LEGACY_LABELS_PATH.exists():
-        return []
-    with LEGACY_LABELS_PATH.open("r", encoding="utf-8") as f:
-        blob = json.load(f)
-    if isinstance(blob, dict):
-        return _normalize_labels(blob.get("labels", []))
-    return []
 
 
 def _load_labels_from_csv(csv_path: Path) -> list[str]:
@@ -95,9 +84,5 @@ def resolve_label_names(model_id: str, checkpoint: dict | None = None) -> list[s
                 labels = _load_labels_from_meta(path)
             if labels:
                 return labels
-
-    labels = _load_legacy_labels()
-    if labels:
-        return labels
 
     raise ValueError(f"Could not resolve label names for model '{model_id}'")

@@ -2,15 +2,27 @@ import csv, json
 
 from pathlib import Path
 
-import sys
-sys.path.append(".")
-from config import LABELS
-
 project_path = Path(__file__).resolve().parents[1]
 
 MANIFEST_BENCH_PATH = project_path / "internal_data" / "manifest_bench.csv"
 CSV_PATH = project_path / "internal_data" / "results_cache.json"
 OUT_PATH = project_path / "internal_data" / "models_accuracy.json"
+
+
+def derive_labels(manifest_bench: dict, data: dict) -> list[str]:
+    labels = {
+        str(row.get("label", "")).strip()
+        for row in manifest_bench.values()
+        if str(row.get("label", "")).strip()
+    }
+    for per_sample in data.values():
+        if not isinstance(per_sample, dict):
+            continue
+        for per_model in per_sample.values():
+            if not isinstance(per_model, dict):
+                continue
+            labels.update(str(k).strip() for k in per_model.keys() if str(k).strip())
+    return sorted(labels)
 
 
 def create_model_accuracies():
@@ -32,14 +44,15 @@ def create_model_accuracies():
     # Count true and false predictions
     with CSV_PATH.open(newline="", encoding="utf-8") as f:
         data = json.load(f)
+        labels = derive_labels(manifest_bench, data)
 
         for sample_id in data:
             for model_id in data[sample_id]:
                 if model_accuracies.get(model_id) is None:
-                    model_accuracies[model_id] = {k: {}.copy() for k in LABELS} # [#incorrect, #correct]
+                    model_accuracies[model_id] = {k: {}.copy() for k in labels} # [#incorrect, #correct]
 
                     for emo_id in model_accuracies.get(model_id):
-                        model_accuracies[model_id][emo_id] = {k: 0 for k in LABELS} # [#incorrect, #correct]
+                        model_accuracies[model_id][emo_id] = {k: 0 for k in labels} # [#incorrect, #correct]
 
                 all_emos = data[sample_id][model_id]
                 predicted_emo = max(all_emos, key=all_emos.get)
@@ -47,7 +60,7 @@ def create_model_accuracies():
                 key = next(k for k in manifest_bench.keys() if sample_id in k)
                 true_emo = manifest_bench[key]['label']
 
-                if true_emo in LABELS:
+                if true_emo in labels:
                     model_accuracies[model_id][true_emo][predicted_emo] += 1
 
     # Calculate accuracy rates
@@ -55,7 +68,7 @@ def create_model_accuracies():
 
     # Add metadata entry
     for emo_id in model_accuracies.get(model_id):
-        model_accuracies['meta'][model_id] = {k: 0 for k in LABELS}  # [#incorrect, #correct]
+        model_accuracies['meta'][model_id] = {k: 0 for k in labels}  # [#incorrect, #correct]
 
     # Fill metadata entries with content
     total_cnt = 0

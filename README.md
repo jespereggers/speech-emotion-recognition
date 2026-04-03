@@ -223,7 +223,7 @@ Selection of model-types currently supported by `train_model.py`:
 | `spc_resnet_gaps` | SPC-ResNet-GAPS | SPC | ResNet18 backbone + MLP head | GAPS |
 | `spc_resnet_lstm_gaps` | SPC-ResNet-LSTM-GAPS | SPC | ResNet18 backbone + BiLSTM + MLP head | GAPS |
 | `spc_resnetsmall_gaps` | SPC-ResNetSmall-GAPS | SPC | Compact ResNet-style backbone + MLP head | GAPS |
-- **GAP** = global average pooling; **GAPS** = the GAP variant used in the thesis pipelines.
+- **GAP** = global average pooling; **GAPS** = global attention pooling.
 
 Examples:
 

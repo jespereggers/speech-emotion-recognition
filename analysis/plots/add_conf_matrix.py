@@ -9,16 +9,6 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 MODELS_DIR = PROJECT_ROOT / "models"
 
 
-def load_labels() -> list[str]:
-    labels_path = PROJECT_ROOT / "config" / "labels.json"
-    if labels_path.exists():
-        with labels_path.open("r", encoding="utf-8") as f:
-            blob = json.load(f)
-            if isinstance(blob, dict) and "labels" in blob:
-                return list(blob["labels"])
-    return []
-
-
 def load_confusion(model_id: str) -> dict:
     meta_path = MODELS_DIR / model_id / "meta.json"
     if not meta_path.exists():
