@@ -5,17 +5,8 @@ from pathlib import Path
 import torch
 import torchaudio
 
+from torch_pipelines.common.predict_labels import resolve_label_names
 from torch_pipelines.models_wav2vec_ft import Wav2Vec2CNNTransformerAttnClassifier
-
-
-def load_default_labels():
-    labels_path = Path("config/labels.json")
-    if labels_path.exists():
-        with labels_path.open("r", encoding="utf-8") as f:
-            blob = json.load(f)
-            if isinstance(blob, dict) and "labels" in blob:
-                return list(blob["labels"])
-    return []
 
 
 def load_wav(path: Path, target_sr: int) -> torch.Tensor:
@@ -50,7 +41,7 @@ def run(model_id: str, wav_path: str, device: str = "auto") -> dict:
             device = "cpu"
 
     checkpoint = torch.load(model_path, map_location="cpu")
-    label_names = checkpoint.get("label_names", load_default_labels())
+    label_names = resolve_label_names(model_id, checkpoint)
     n_classes = len(label_names)
     meta = checkpoint.get("meta", {})
     encoder_name = meta.get("encoder_name", "hubert")
@@ -76,7 +67,7 @@ def run(model_id: str, wav_path: str, device: str = "auto") -> dict:
         logits = model(x, lengths=lengths)
         probs = torch.softmax(logits, dim=1).squeeze(0).cpu().numpy()
 
-    out = {lbl: 0.0 for lbl in load_default_labels()}
+    out = {lbl: 0.0 for lbl in label_names}
     for lbl, p in zip(label_names, probs):
         out[lbl] = float(p)
     s = sum(out.values())

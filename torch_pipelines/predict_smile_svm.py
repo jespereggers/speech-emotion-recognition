@@ -6,16 +6,7 @@ import numpy as np
 import torch
 import joblib
 
-
-def load_default_labels() -> list[str]:
-    labels_path = Path("config/labels.json")
-    if labels_path.exists():
-        with labels_path.open("r", encoding="utf-8") as f:
-            blob = json.load(f)
-            if isinstance(blob, dict) and "labels" in blob:
-                return list(blob["labels"])
-    return []
-
+from torch_pipelines.common.predict_labels import resolve_label_names
 
 def _load_feature(path: Path) -> np.ndarray:
     blob = torch.load(path, map_location="cpu")
@@ -41,11 +32,7 @@ def run(model_id: str, emb_path: str) -> dict:
 
     obj = joblib.load(model_path)
     clf = obj["model"]
-    label_names = obj.get("label_names")
-    if not label_names and "label_encoder" in obj:
-        label_names = list(obj["label_encoder"].classes_)
-    if not label_names:
-        label_names = load_default_labels()
+    label_names = resolve_label_names(model_id, obj)
 
     emb_file = Path(emb_path)
     if not emb_file.exists():
@@ -60,8 +47,7 @@ def run(model_id: str, emb_path: str) -> dict:
         exp = np.exp(scores - np.max(scores))
         probs = exp / exp.sum()
 
-    base_labels = load_default_labels()
-    out = {lbl: 0.0 for lbl in base_labels}
+    out = {lbl: 0.0 for lbl in label_names}
     for lbl, p in zip(label_names, probs):
         out[lbl] = float(p)
     s = sum(out.values())

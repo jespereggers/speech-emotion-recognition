@@ -1,4 +1,4 @@
-# /home/jesper/vocal-emo-classifiers/torch_pipelines/common/eval_utils.py
+# Shared evaluation helpers for torch_pipelines.
 from sklearn.metrics import classification_report, balanced_accuracy_score
 
 def evaluate_predictions(y_true, y_pred, label_names):

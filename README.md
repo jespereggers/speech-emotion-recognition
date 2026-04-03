@@ -15,8 +15,8 @@ The current workflow for the creation of every pipeline:
 
 Further guides:
 
-- [human/README.md](/human/README.md): human-study workflow and file formats
-- [analysis/README.md](/analysis/README.md): plotting and statistics utilities
+- [human/README.md](human/README.md): human-study workflow and file formats
+- [analysis/README.md](analysis/README.md): plotting and statistics utilities
 
 
 ## What Is In Scope
@@ -38,8 +38,8 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-If you indend to create and run openSMILE-based SER-Pipelines: 
-- The project reads [OpenSMILE](https://github.com/audeering/opensmile/releases/tag/v3.0.0) locations from [config.py](/config.py). Adjust `OPENSMILE_BIN_PATH` and `OPENSMILE_CONF_PATH` before running `create_emb.py` for SMILE features.
+If you indend to create and run openSMILE-based SER-Pipelines:
+- The project reads [OpenSMILE](https://github.com/audeering/opensmile/releases/tag/v3.0.0) locations from [config.py](config.py). Adjust `OPENSMILE_BIN_PATH` and `OPENSMILE_CONF_PATH` before running `create_emb.py` for SMILE features.
 
 Also ensure the following system dependencies are available:
 
@@ -50,7 +50,7 @@ git lfs install
 
 ## Dataset Setup
 
-Load training and eval corpora under `training/` in the layouts expected by [create_index.py](/create_index.py).
+Load training and eval corpora under `training/` in the layouts expected by [create_index.py](create_index.py).
 
 The fetch script auto-downloads, unpacks and arranges `RAVDESS`, `CREMA-D`, and `EmoDB` on WSL. 
 Run this command:
@@ -222,7 +222,7 @@ Selection of model-types currently supported by `train_model.py`:
 | `spc_cnn_lstm_gaps` | SPC-CNN-LSTM-GAPS | SPC | 2D CNN trunk + BiLSTM + MLP head | GAPS |
 | `spc_resnet_gaps` | SPC-ResNet-GAPS | SPC | ResNet18 backbone + MLP head | GAPS |
 | `spc_resnet_lstm_gaps` | SPC-ResNet-LSTM-GAPS | SPC | ResNet18 backbone + BiLSTM + MLP head | GAPS |
-| `spc_resnetsmall_gaps` | SPC-ResNetSmall-GAPS | SPC | Shallow residual CNN (compact) + MLP head | GAPS |
+| `spc_resnetsmall_gaps` | SPC-ResNetSmall-GAPS | SPC | Compact ResNet-style backbone + MLP head | GAPS |
 - **GAP** = global average pooling; **GAPS** = the GAP variant used in the thesis pipelines.
 
 Examples:
@@ -248,18 +248,17 @@ This writes:
 
 ## Repository Map
 
-- [config/](/config): dataset/filter manifests used by `create_manifest.py`
-- [torch_pipelines/](/torch_pipelines): PyTorch datasets, models, train routes, predict routes
-- [torch_routes/](/torch_routes): compatibility shim for older imports; new code should use `torch_pipelines`
-- [analysis/](/analysis): plotting and metric-analysis scripts
-- [ensemble/](/ensemble): ensemble and voting experiments
-- [maintenance/](/maintenance): repository and artifact maintenance helpers
-- [human/](/human): human-study tooling, aggregation, and visualizations
-- [human/README.md](/human/README.md): handoff notes for the human-study scripts and generated participant payloads
-- [training/](/training): local raw datasets, not part of repository handoff
-- [internal_data/](/internal_data): generated normalized audio, manifests, embeddings, not part of repository handoff
-- [models/](/models): trained models and benchmark outputs, not part of repository handoff
-- [benchmarking/](/benchmarking): legacy benchmark runner path
+- [config/](config): dataset/filter manifests used by `create_manifest.py`
+- [torch_pipelines/](torch_pipelines): PyTorch datasets, models, train routes, predict routes
+- [analysis/](analysis): plotting and metric-analysis scripts
+- [ensemble/](ensemble): ensemble and voting experiments
+- [maintenance/](maintenance): repository and artifact maintenance helpers
+- [human/](human): human-study tooling, aggregation, and visualizations
+- [human/README.md](human/README.md): handoff notes for the human-study scripts and generated participant payloads
+- [training/](training): local raw datasets, not part of repository handoff
+- [internal_data/](internal_data): generated normalized audio, manifests, embeddings, not part of repository handoff
+- [models/](models): trained models and benchmark outputs, not part of repository handoff
+- [benchmarking/](benchmarking): legacy benchmark runner path
 
   
 
@@ -276,7 +275,7 @@ This evaluates one trained model on its model-local `bench.csv` and writes:
 - `models/<model-id>/benchmarks.json`
 - `models/<model-id>/meta.json` extended with confusion and accuracy metrics
 
-The files under [benchmarking/](/benchmarking) are retained only for historical
+The files under [benchmarking/](benchmarking) are retained only for historical
 reference. In particular, `benchmarking/run.py` is deprecated and now exits with
 a message pointing to `bench.py`.
 

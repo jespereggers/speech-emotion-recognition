@@ -30,6 +30,32 @@ class SpecAttentionPool2D(nn.Module):
         return out
 
 
+class SpecResidualBlock2D(nn.Module):
+    """
+    Basic 2D residual block for compact spectrogram backbones.
+    """
+    def __init__(self, in_channels: int, out_channels: int, stride: int = 1):
+        super().__init__()
+        self.conv1 = nn.Conv2d(in_channels, out_channels, kernel_size=3, stride=stride, padding=1, bias=False)
+        self.bn1 = nn.BatchNorm2d(out_channels)
+        self.conv2 = nn.Conv2d(out_channels, out_channels, kernel_size=3, padding=1, bias=False)
+        self.bn2 = nn.BatchNorm2d(out_channels)
+        if stride != 1 or in_channels != out_channels:
+            self.skip = nn.Sequential(
+                nn.Conv2d(in_channels, out_channels, kernel_size=1, stride=stride, bias=False),
+                nn.BatchNorm2d(out_channels),
+            )
+        else:
+            self.skip = nn.Identity()
+
+    def forward(self, x):
+        identity = self.skip(x)
+        z = F.relu(self.bn1(self.conv1(x)))
+        z = self.bn2(self.conv2(z))
+        z = z + identity
+        return F.relu(z)
+
+
 class SpecResnetGAPS(nn.Module):
     """
     Spectrogram 2D CNN with attention pooling.
@@ -538,6 +564,51 @@ class SpecCNNResGAPS(nn.Module):
 
         z = self.dropout(z3)
         h = self.attn_pool(z)
+        h = F.relu(self.fc1(h))
+        h = self.dropout(h)
+        logits = self.fc2(h)
+        return logits
+
+
+class SpecResNetSmallGAPS(nn.Module):
+    """
+    Compact ResNet-style spectrogram model with a small residual backbone,
+    attention pooling, and an MLP head.
+
+    This is intentionally deeper and more ResNet-like than SpecCNNResGAPS,
+    while remaining much smaller than the full ResNet18-based variant.
+    """
+    def __init__(self, n_classes: int, mlp_hidden: int = 128, dropout: float = 0.35, attn_hidden: int = 128):
+        super().__init__()
+        self.stem = nn.Sequential(
+            nn.Conv2d(1, 16, kernel_size=3, padding=1, bias=False),
+            nn.BatchNorm2d(16),
+            nn.ReLU(),
+        )
+        self.layer1 = nn.Sequential(
+            SpecResidualBlock2D(16, 16, stride=1),
+            SpecResidualBlock2D(16, 16, stride=1),
+        )
+        self.layer2 = nn.Sequential(
+            SpecResidualBlock2D(16, 32, stride=2),
+            SpecResidualBlock2D(32, 32, stride=1),
+        )
+        self.layer3 = nn.Sequential(
+            SpecResidualBlock2D(32, 64, stride=2),
+            SpecResidualBlock2D(64, 64, stride=1),
+        )
+        self.dropout = nn.Dropout(dropout)
+        self.pool = SpecAttentionPool2D(64, attn_hidden=attn_hidden)
+        self.fc1 = nn.Linear(64, mlp_hidden)
+        self.fc2 = nn.Linear(mlp_hidden, n_classes)
+
+    def forward(self, x):
+        z = self.stem(x)
+        z = self.layer1(z)
+        z = self.layer2(z)
+        z = self.layer3(z)
+        z = self.dropout(z)
+        h = self.pool(z)
         h = F.relu(self.fc1(h))
         h = self.dropout(h)
         logits = self.fc2(h)

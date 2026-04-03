@@ -9,17 +9,8 @@ import torch
 os.environ.setdefault("NUMBA_DISABLE_JIT", "1")
 os.environ.setdefault("NUMBA_CACHE_DIR", str(Path.home() / ".cache" / "numba"))
 
-from torch_pipelines.models_spec import SpecCNNResGAPS
-
-
-def load_default_labels() -> list[str]:
-    labels_path = Path("config/labels.json")
-    if labels_path.exists():
-        with labels_path.open("r", encoding="utf-8") as f:
-            blob = json.load(f)
-            if isinstance(blob, dict) and "labels" in blob:
-                return list(blob["labels"])
-    return []
+from torch_pipelines.common.predict_labels import resolve_label_names
+from torch_pipelines.models_spec import SpecResNetSmallGAPS
 
 
 def run(model_id: str, spec_path: str, device: str = "auto") -> dict:
@@ -40,10 +31,10 @@ def run(model_id: str, spec_path: str, device: str = "auto") -> dict:
             device = "cpu"
 
     checkpoint = torch.load(model_path, map_location="cpu")
-    label_names = checkpoint.get("label_names", load_default_labels())
+    label_names = resolve_label_names(model_id, checkpoint)
     n_classes = len(label_names)
 
-    model = SpecCNNResGAPS(n_classes=n_classes, hidden=128, mlp_hidden=128, dropout=0.35, attn_hidden=128).to(device)
+    model = SpecResNetSmallGAPS(n_classes=n_classes, mlp_hidden=128, dropout=0.35, attn_hidden=128).to(device)
     model.load_state_dict(checkpoint["model_state_dict"])
     model.eval()
 
@@ -62,7 +53,7 @@ def run(model_id: str, spec_path: str, device: str = "auto") -> dict:
         logits = model(tensor.to(device))
         probs = torch.softmax(logits, dim=1).squeeze(0).cpu().numpy()
 
-    out = {lbl: 0.0 for lbl in load_default_labels()}
+    out = {lbl: 0.0 for lbl in label_names}
     for lbl, p in zip(label_names, probs):
         out[lbl] = float(p)
     s = sum(out.values())

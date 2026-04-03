@@ -1,4 +1,4 @@
-# /home/jesper/vocal-emo-classifiers/torch_pipelines/common/train_shared.py
+# Shared training helpers for torch_pipelines.
 import os, random, numpy as np, torch
 from sklearn.utils.class_weight import compute_class_weight
 from torch_pipelines.common.eval_utils import evaluate_predictions

@@ -8,7 +8,7 @@ from torch.utils.data import DataLoader
 import random
 
 from torch_pipelines.dataset_spec_folder import index_specs, SpecFolderDataset
-from torch_pipelines.models_spec import SpecCNNResGAPS
+from torch_pipelines.models_spec import SpecResNetSmallGAPS
 from torch_pipelines.common.data_utils import stratified_splits, load_labels_df
 from torch_pipelines.common.train_shared import (
     set_seed, pick_device, compute_balanced_ce_weight, train_eval_loop
@@ -78,7 +78,7 @@ def main(
                               num_workers=num_workers, pin_memory=False, persistent_workers=(num_workers > 0))
 
     device = pick_device()
-    model = SpecCNNResGAPS(n_classes=len(labels), hidden=128, mlp_hidden=128, dropout=0.35, attn_hidden=128).to(device)
+    model = SpecResNetSmallGAPS(n_classes=len(labels), mlp_hidden=128, dropout=0.35, attn_hidden=128).to(device)
 
     y_train_enc = train_df["label"].map(label2idx).to_numpy()
     class_w = compute_balanced_ce_weight(y_train_enc, len(labels), device)
@@ -86,7 +86,7 @@ def main(
     optimizer = torch.optim.Adam(model.parameters(), lr=lr, weight_decay=1e-4)
 
     os.makedirs(os.path.dirname(model_out), exist_ok=True)
-    print(f"[INFO] Training spc_resnetsmall_gaps (12-layer-ish with skips) on spectrograms in {spec_dir}")
+    print(f"[INFO] Training spc_resnetsmall_gaps (compact ResNet-style) on spectrograms in {spec_dir}")
     metrics = train_eval_loop(
         model=model,
         optimizer=optimizer,
