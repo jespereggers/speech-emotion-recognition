@@ -160,14 +160,81 @@ def load_source_df() -> pd.DataFrame:
     return df
 
 
-def create_features(folder_name: str, conf_arg: Optional[str]) -> None:
-    smile_bin = Path(OPENSMILE_BIN_PATH)
+def load_runtime_config(folder_name: str, conf_arg: Optional[str]) -> dict:
+    out_dir = EMB_ROOT / folder_name
+    cfg_path = out_dir / "config.json"
+    existing_cfg = {}
+    if cfg_path.exists():
+        with cfg_path.open("r", encoding="utf-8") as f:
+            existing_cfg = json.load(f)
+
+    smile_bin = Path(existing_cfg.get("bin_path") or OPENSMILE_BIN_PATH)
     if not smile_bin.exists():
         raise FileNotFoundError(f"OpenSMILE binary not found: {smile_bin}")
-    conf_path = resolve_conf_path(conf_arg)
+
+    requested_conf = conf_arg or existing_cfg.get("conf_path") or existing_cfg.get("conf_name")
+    conf_path = resolve_conf_path(requested_conf)
     if not conf_path.exists():
         raise FileNotFoundError(f"OpenSMILE config not found: {conf_path}")
 
+    return {
+        "type": "opensmile",
+        "conf_name": conf_tag(conf_path),
+        "conf_path": str(conf_path),
+        "bin_path": str(smile_bin),
+        "feature_dim": existing_cfg.get("feature_dim"),
+    }
+
+
+def create_file_outputs(
+    wav_path: str | Path,
+    cfg: dict,
+    out_dir: Path,
+    *,
+    base_id: Optional[str] = None,
+    label: str = "",
+    dataset: str = "",
+    origin: str = "",
+    skip_existing: bool = False,
+) -> tuple[list[Path], int]:
+    wav_path = Path(wav_path)
+    if not wav_path.exists():
+        raise FileNotFoundError(f"Audio file not found: {wav_path}")
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    sample_id = str(base_id or wav_path.stem)
+    out_path = out_dir / f"{sample_id}.pt"
+    if skip_existing and out_path.exists():
+        return [out_path], 0
+
+    conf_path = Path(cfg["conf_path"])
+    smile_bin = Path(cfg["bin_path"])
+    TMP_DIR.mkdir(parents=True, exist_ok=True)
+    tmp_path = TMP_DIR / f"{sample_id}.arff"
+    vec = extract_smile_features(
+        wav_path,
+        conf_path,
+        smile_bin,
+        tmp_dir=TMP_DIR,
+        tmp_path=tmp_path,
+        keep_tmp=False,
+    )
+    tensor = torch.from_numpy(vec)
+    torch.save(
+        {
+            "feat": tensor,
+            "label": label,
+            "dataset": dataset,
+            "origin": origin,
+            "id": sample_id,
+        },
+        out_path,
+    )
+    return [out_path], 1
+
+
+def create_features(folder_name: str, conf_arg: Optional[str]) -> None:
+    cfg = load_runtime_config(folder_name, conf_arg)
     out_dir = EMB_ROOT / folder_name
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -196,14 +263,15 @@ def create_features(folder_name: str, conf_arg: Optional[str]) -> None:
             continue
 
         try:
-            tmp_path = TMP_DIR / f"{base_id}.arff"
-            vec = extract_smile_features(
+            paths, written_count = create_file_outputs(
                 wav_path,
-                conf_path,
-                smile_bin,
-                tmp_dir=TMP_DIR,
-                tmp_path=tmp_path,
-                keep_tmp=False,
+                cfg,
+                out_dir,
+                base_id=str(base_id),
+                label=row.get("label", ""),
+                dataset=row.get("dataset", ""),
+                origin=row.get("origin", ""),
+                skip_existing=True,
             )
         except Exception as e:
             total_failed += 1
@@ -212,35 +280,45 @@ def create_features(folder_name: str, conf_arg: Optional[str]) -> None:
             if tmp_path.exists():
                 print(f"[WARN] Kept temp output for inspection: {tmp_path}")
             continue
-        feature_dim = int(vec.shape[0]) if feature_dim is None else feature_dim
-        tensor = torch.from_numpy(vec)
-        torch.save(
-            {
-                "feat": tensor,
-                "label": row.get("label", ""),
-                "dataset": row.get("dataset", ""),
-                "origin": row.get("origin", ""),
-                "id": base_id,
-            },
-            out_path,
-        )
-        total_written += 1
+        total_written += written_count
+        if feature_dim is None and paths:
+            blob = torch.load(paths[0], map_location="cpu")
+            feat = blob.get("feat")
+            if feat is None:
+                feat = blob.get("emb")
+            if feat is not None:
+                feature_dim = int(feat.numel())
 
-    cfg = {
-        "type": "opensmile",
-        "conf_name": conf_tag(conf_path),
-        "conf_path": str(conf_path),
-        "bin_path": str(smile_bin),
-        "feature_dim": feature_dim,
-    }
+    cfg["feature_dim"] = feature_dim
     with (out_dir / "config.json").open("w", encoding="utf-8") as f:
         json.dump(cfg, f, ensure_ascii=False, indent=2)
 
-    print(f"[INFO] OpenSMILE config: {conf_path}")
+    print(f"[INFO] OpenSMILE config: {cfg['conf_path']}")
     print(
         f"[INFO] Wrote {total_written} feature files to {out_dir} "
         f"(missing_audio={total_missing}, failed={total_failed})"
     )
+
+
+def create_single_file(
+    folder_name: str,
+    wav_path: str,
+    out_dir: str | Path | None = None,
+    *,
+    conf_arg: Optional[str] = None,
+    base_id: Optional[str] = None,
+    skip_existing: bool = False,
+) -> list[Path]:
+    cfg = load_runtime_config(folder_name, conf_arg)
+    target_dir = Path(out_dir) if out_dir is not None else EMB_ROOT / folder_name
+    out_paths, _ = create_file_outputs(
+        wav_path,
+        cfg,
+        target_dir,
+        base_id=base_id,
+        skip_existing=skip_existing,
+    )
+    return out_paths
 
 
 def parse_args():

@@ -90,6 +90,61 @@ def pad_width(spec: np.ndarray, target_w: int, pad_mode: str) -> np.ndarray:
     return np.concatenate([spec, pad], axis=1)
 
 
+def create_file_outputs(
+    wav_path: str | Path,
+    cfg: Dict[str, Any],
+    out_dir: Path,
+    *,
+    base_id: str | None = None,
+    label: str = "",
+    dataset: str = "",
+    origin: str = "",
+    skip_existing: bool = False,
+) -> tuple[list[Path], int]:
+    wav_path = Path(wav_path)
+    if not wav_path.exists():
+        raise FileNotFoundError(f"Audio file not found: {wav_path}")
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    target_sr = int(cfg["sample_rate"])
+    seg_s = float(cfg["segment_seconds"])
+    hop_s = float(cfg.get("segment_hop_seconds", seg_s))
+    sample_id = str(base_id or wav_path.stem)
+
+    wav = to_mono_resampled(str(wav_path), target_sr)
+    segments = segment_audio(wav, target_sr, seg_s, hop_s)
+    out_paths: list[Path] = []
+    written_count = 0
+    target_w = None
+
+    for i, seg in enumerate(segments):
+        seg_id = f"{sample_id}_seg{i}" if len(segments) > 1 else sample_id
+        out_path = out_dir / f"{seg_id}.pt"
+        out_paths.append(out_path)
+        if skip_existing and out_path.exists():
+            continue
+        spec = mel_from_segment(seg, target_sr, cfg)
+        if target_w is None:
+            target_w = spec.shape[1]
+        spec = pad_width(spec, target_w, cfg.get("pad_mode", "min_fill"))
+        tensor = torch.from_numpy(spec).unsqueeze(0)
+        torch.save(
+            {
+                "spec": tensor,
+                "H": tensor.shape[1],
+                "W": tensor.shape[2],
+                "label": label,
+                "dataset": dataset,
+                "origin": origin,
+                "id": seg_id,
+            },
+            out_path,
+        )
+        written_count += 1
+
+    return out_paths, written_count
+
+
 def create_embeddings(out_dir: Path) -> None:
     cfg = load_config(out_dir)
     df = load_index()
@@ -115,44 +170,44 @@ def create_embeddings(out_dir: Path) -> None:
         base_id = row.get("id") or wav_path.stem
         dataset = row.get("dataset", "")
         origin = row.get("origin", "")
-
-        wav = to_mono_resampled(str(wav_path), target_sr)
-        segments = segment_audio(wav, target_sr, seg_s, hop_s)
-
-        mel_list = []
-        target_w = None
-        for seg in segments:
-            spec = mel_from_segment(seg, target_sr, cfg)
-            if target_w is None:
-                target_w = spec.shape[1]
-            spec = pad_width(spec, target_w, cfg.get("pad_mode", "min_fill"))
-            mel_list.append(spec)
-
-        for i, spec in enumerate(mel_list):
-            seg_id = f"{base_id}_seg{i}" if len(mel_list) > 1 else str(base_id)
-            out_path = out_dir / f"{seg_id}.pt"
-            if out_path.exists():
-                continue
-            tensor = torch.from_numpy(spec).unsqueeze(0)
-            torch.save(
-                {
-                    "spec": tensor,
-                    "H": tensor.shape[1],
-                    "W": tensor.shape[2],
-                    "label": label,
-                    "dataset": dataset,
-                    "origin": origin,
-                    "id": seg_id,
-                },
-                out_path,
-            )
-            total_written += 1
+        _, written_count = create_file_outputs(
+            wav_path,
+            cfg,
+            out_dir,
+            base_id=str(base_id),
+            label=label,
+            dataset=dataset,
+            origin=origin,
+            skip_existing=True,
+        )
+        total_written += written_count
 
     print(f"Saved {total_written} new spectrogram tensors to {out_dir} (missing_audio={total_missing})")
 
 
 def create_embeddings_for_folder(folder: str) -> None:
     create_embeddings(EMB_ROOT / folder)
+
+
+def create_single_file(
+    folder: str,
+    wav_path: str,
+    out_dir: str | Path | None = None,
+    *,
+    base_id: str | None = None,
+    skip_existing: bool = False,
+) -> list[Path]:
+    cfg_dir = EMB_ROOT / folder
+    cfg = load_config(cfg_dir)
+    target_dir = Path(out_dir) if out_dir is not None else cfg_dir
+    out_paths, _ = create_file_outputs(
+        wav_path,
+        cfg,
+        target_dir,
+        base_id=base_id,
+        skip_existing=skip_existing,
+    )
+    return out_paths
 
 
 def parse_args():

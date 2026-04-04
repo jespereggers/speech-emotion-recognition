@@ -75,6 +75,71 @@ def cache_name(seg_id: str, last_n: int) -> str:
     return f"{seg_id}_ln{last_n}.pt"
 
 
+def create_file_outputs(
+    wav_path: str | Path,
+    cfg: Dict[str, Any],
+    out_dir: Path,
+    *,
+    base_id: Optional[str] = None,
+    label: str = "",
+    dataset: str = "",
+    origin: str = "",
+    skip_existing: bool = False,
+    encoder: Optional[Wav2VecEncoder] = None,
+) -> tuple[List[Path], int]:
+    wav_path = Path(wav_path)
+    if not wav_path.exists():
+        raise FileNotFoundError(f"Audio file not found: {wav_path}")
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    last_n = int(cfg["last_n"])
+    trim_s = cfg.get("trim_seconds", None)
+    do_segment = bool(cfg.get("segmentate", False))
+    seg_s = cfg.get("segment_seconds", None)
+    hop_s = cfg.get("segment_hop_seconds", None)
+
+    if encoder is None:
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+        encoder = Wav2VecEncoder(device=device, last_n=last_n)
+    target_sr = int(cfg.get("sample_rate", encoder.sample_rate))
+    sample_id = str(base_id or wav_path.stem)
+
+    wav = to_mono_resampled(str(wav_path), target_sr)
+    wav = trim_audio(wav, target_sr, trim_s)
+    min_samples = 400
+    if wav.numel() < min_samples:
+        pad = torch.zeros(min_samples - wav.numel(), dtype=wav.dtype)
+        wav = torch.cat([wav, pad], dim=0)
+
+    segments = segment_audio(wav, target_sr, seg_s if do_segment else None, hop_s if do_segment else None)
+    out_paths: List[Path] = []
+    written_count = 0
+
+    for i, seg in enumerate(segments):
+        seg_id = f"{sample_id}_seg{i}" if len(segments) > 1 else sample_id
+        out_path = out_dir / cache_name(seg_id, last_n)
+        out_paths.append(out_path)
+        if skip_existing and out_path.exists():
+            continue
+
+        with torch.no_grad():
+            emb = encoder.extract(seg)
+        torch.save(
+            {
+                "emb": emb.cpu(),
+                "T": emb.shape[1],
+                "label": label,
+                "dataset": dataset,
+                "origin": origin,
+                "id": seg_id,
+            },
+            out_path,
+        )
+        written_count += 1
+
+    return out_paths, written_count
+
+
 def create_embeddings(out_dir: Path) -> None:
     cfg = load_config(out_dir)
     df = load_index()
@@ -89,7 +154,6 @@ def create_embeddings(out_dir: Path) -> None:
     device = "cuda" if torch.cuda.is_available() else "cpu"
     encoder = Wav2VecEncoder(device=device, last_n=last_n)
     target_sr = int(cfg.get("sample_rate", encoder.sample_rate))
-    min_samples = 400
 
     total_written = 0
     total_skipped = 0
@@ -111,36 +175,19 @@ def create_embeddings(out_dir: Path) -> None:
         base_id = row.get("id") or wav_path.stem
         dataset = row.get("dataset", "")
         origin = row.get("origin", "")
-
-        wav = to_mono_resampled(str(wav_path), target_sr)
-        wav = trim_audio(wav, target_sr, trim_s)
-        if wav.numel() < min_samples:
-            pad = torch.zeros(min_samples - wav.numel(), dtype=wav.dtype)
-            wav = torch.cat([wav, pad], dim=0)
-
-        segments = segment_audio(wav, target_sr, seg_s if do_segment else None, hop_s if do_segment else None)
-
-        for i, seg in enumerate(segments):
-            seg_id = f"{base_id}_seg{i}" if len(segments) > 1 else str(base_id)
-            out_path = out_dir / cache_name(seg_id, last_n)
-            if out_path.exists():
-                total_skipped += 1
-                continue
-
-            with torch.no_grad():
-                emb = encoder.extract(seg)
-            torch.save(
-                {
-                    "emb": emb.cpu(),
-                    "T": emb.shape[1],
-                    "label": label,
-                    "dataset": dataset,
-                    "origin": origin,
-                    "id": seg_id,
-                },
-                out_path,
-            )
-            total_written += 1
+        out_paths, written_count = create_file_outputs(
+            wav_path,
+            cfg,
+            out_dir,
+            base_id=str(base_id),
+            label=label,
+            dataset=dataset,
+            origin=origin,
+            skip_existing=True,
+            encoder=encoder,
+        )
+        total_written += written_count
+        total_skipped += len(out_paths) - written_count
 
         if (idx + 1) % 25 == 0 or (idx + 1) == total_rows:
             print(
@@ -156,6 +203,27 @@ def create_embeddings(out_dir: Path) -> None:
 
 def create_embeddings_for_folder(folder: str) -> None:
     create_embeddings(EMB_ROOT / folder)
+
+
+def create_single_file(
+    folder: str,
+    wav_path: str,
+    out_dir: str | Path | None = None,
+    *,
+    base_id: Optional[str] = None,
+    skip_existing: bool = False,
+) -> List[Path]:
+    cfg_dir = EMB_ROOT / folder
+    cfg = load_config(cfg_dir)
+    target_dir = Path(out_dir) if out_dir is not None else cfg_dir
+    out_paths, _ = create_file_outputs(
+        wav_path,
+        cfg,
+        target_dir,
+        base_id=base_id,
+        skip_existing=skip_existing,
+    )
+    return out_paths
 
 
 def parse_args():

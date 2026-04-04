@@ -144,16 +144,23 @@ Supported keys:
 - `BENCH_RATIO`
   Optional float in `(0, 1)`. Only used with `speaker_disjoint`. Default is `0.10`.
 
+- `BENCH_SOURCES` or `bench_sources`
+  Optional list of dataset sources to place entirely into `bench.csv`. Only used with `source_disjoint`.
+
 - `features` or `FEATURES`
   Optional feature flags.
 
-Supported feature flags:
+Supported feature flags contain:
 
 - `equalize_emos`
   Caps every remaining class to the minimum class count after filtering.
 
-- `speaker_disjoint`
-  Uses a speaker-disjoint train/bench split instead of the default sample-hash split.
+- `source_disjoint`
+  Uses dataset-held-out evaluation: all samples whose normalized dataset name is
+  listed in `BENCH_SOURCES` go to `bench.csv`, and the remaining sources stay in
+  `manifest.csv`.
+
+- Experimental `speaker_disjoint`, which can not be combined with `source_disjoint`.
 
 Example:
 
@@ -161,9 +168,27 @@ Example:
 {
   "LABELS": ["angry", "happy", "neutral", "sad", "fearful", "disgust"],
   "SOURCES": ["tess", "iemocap", "ravdess", "crema_d"],
-  "features": ["equalize_emos", "speaker_disjoint"],
+  "features": ["equalize_emos"],
   "BENCH_RATIO": 0.10
 }
+```
+
+Source-held-out example:
+
+```json
+{
+  "LABELS": ["angry", "happy", "neutral", "sad", "fearful", "disgust"],
+  "SOURCES": ["tess", "iemocap", "ravdess", "crema_d", "emodb"],
+  "features": ["equalize_emos", "source_disjoint"],
+  "BENCH_SOURCES": ["emodb"]
+}
+```
+
+A ready-to-use example is included at, among others:
+`config/emocorpus_source_disjoint_emodb.json`:
+
+```bash
+python3 create_manifest.py config/emocorpus_source_disjoint_emodb.json
 ```
 
 ### 3. Generate features
@@ -240,10 +265,36 @@ python3 train_model.py smile_mlp smile_emobase smile_mlp_emocorpus
 python3 bench.py <model-id>
 ```
 
-This writes:
+This evaluates the model-local `bench.csv` using the model's existing cached
+features in `embeddings_dir` and writes:
 
 - `models/<model-id>/benchmarks.json`
 - `models/<model-id>/meta.json` extended with confusion/accuracy
+
+### 6. Run a single prediction
+
+```bash
+python3 predict.py <model-id> <path/to/file.wav>
+```
+
+Examples:
+
+```bash
+python3 predict.py hbr_cnn_gaps_emocorpus internal_data/normalized/10apwqbb.wav
+python3 predict.py hbr_cnn_gaps_emocorpus /tmp/example.wav
+```
+
+Notes:
+
+- For waveform fine-tuned models (`*_ft`), prediction runs directly on the WAV.
+- For models trained on precomputed embeddings, spectrograms, or openSMILE
+  features, `predict.py` first looks for the expected cached `.pt` file.
+- If the WAV is unknown to the project and the cached feature is missing,
+  `predict.py` generates the required feature temporarily under
+  `internal_data/tmp/predict/`, runs prediction, then deletes that temporary
+  data again.
+- If the encoder produces multiple segments, the final output is the average of
+  the segment-wise probabilities.
 
 
 ## Repository Map
@@ -274,6 +325,9 @@ This evaluates one trained model on its model-local `bench.csv` and writes:
 
 - `models/<model-id>/benchmarks.json`
 - `models/<model-id>/meta.json` extended with confusion and accuracy metrics
+
+`bench.py` is the stored evaluation path. For ad hoc prediction on a single
+file, use `predict.py` instead.
 
 The files under [benchmarking/](benchmarking) are retained only for historical
 reference. In particular, `benchmarking/run.py` is deprecated and now exits with

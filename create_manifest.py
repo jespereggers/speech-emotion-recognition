@@ -104,11 +104,22 @@ def load_config():
     # Normalize
     cfg["LABELS"] = set(cfg.get("LABELS", []))
     cfg["SOURCES"] = set(norm_dataset_name(s) for s in cfg.get("SOURCES", []))
+    cfg["BENCH_SOURCES"] = set(
+        norm_dataset_name(s)
+        for s in cfg.get("bench_sources", cfg.get("BENCH_SOURCES", []))
+    )
     cfg["LABEL_MAX"] = cfg.get("LABEL_MAX", None)
     cfg["FEATURES"] = set(f.lower() for f in cfg.get("features", cfg.get("FEATURES", [])))
     cfg["BENCH_RATIO"] = float(cfg.get("BENCH_RATIO", 0.10))
     if not (0.0 < cfg["BENCH_RATIO"] < 1.0):
         raise ValueError(f"BENCH_RATIO must be in (0,1), got {cfg['BENCH_RATIO']}")
+    if "speaker_disjoint" in cfg["FEATURES"] and "source_disjoint" in cfg["FEATURES"]:
+        raise ValueError("speaker_disjoint and source_disjoint cannot be combined")
+    if "source_disjoint" in cfg["FEATURES"] and not cfg["BENCH_SOURCES"]:
+        raise ValueError("source_disjoint requires BENCH_SOURCES (or bench_sources)")
+    if cfg["SOURCES"] and cfg["BENCH_SOURCES"] and not cfg["BENCH_SOURCES"].issubset(cfg["SOURCES"]):
+        extra = sorted(cfg["BENCH_SOURCES"] - cfg["SOURCES"])
+        raise ValueError(f"BENCH_SOURCES must be a subset of SOURCES; got extra sources: {extra}")
 
     return cfg
 
@@ -231,6 +242,32 @@ def split_by_speaker_disjoint(candidates, bench_ratio: float):
     return keep_candidates, bench_rows, per_dataset_stats
 
 
+def split_by_source_disjoint(candidates, bench_sources):
+    bench_sources = set(norm_dataset_name(s) for s in bench_sources)
+    bench_rows = []
+    keep_candidates = []
+    per_dataset_stats = defaultdict(lambda: {"bench": 0, "train": 0})
+
+    for wav_path, base_id, label, base_info, segment_idx in candidates:
+        new_id = f"{base_id}_{segment_idx}" if segment_idx else base_id
+        dataset = norm_dataset_name(base_info["dataset"])
+        row = {
+            "filepath": str(wav_path),
+            "label": label,
+            "id": new_id,
+            "dataset": base_info["dataset"],
+            "origin": base_info["origin"],
+        }
+        if dataset in bench_sources:
+            bench_rows.append(row)
+            per_dataset_stats[dataset]["bench"] += 1
+        else:
+            keep_candidates.append((wav_path, new_id, label, base_info))
+            per_dataset_stats[dataset]["train"] += 1
+
+    return keep_candidates, bench_rows, dict(per_dataset_stats)
+
+
 # Build manifest.csv with filters
 def build_manifest():
     config = load_config()
@@ -245,8 +282,6 @@ def build_manifest():
 
     # First pass: collect candidates after label/source filters
     candidates = []
-
-    x = 0
 
     for wav_path in sorted(NORMALIZED_DIR.glob("*.wav")):
         name = wav_path.name  # e.g. "1ark4e3j.wav" or "1ark4e3j_1.wav"
@@ -275,16 +310,19 @@ def build_manifest():
         if config["SOURCES"] and dataset not in config["SOURCES"]:
             continue
 
-        x += 1
-
         candidates.append((wav_path, base_id, label, base_info, segment_idx))
-    print(1, x)
-    print(2, len(candidates))
 
     # Partition into bench and remaining
     split_mode = "sample_hash"
     speaker_stats = {}
-    if "speaker_disjoint" in config["FEATURES"]:
+    source_stats = {}
+    if "source_disjoint" in config["FEATURES"]:
+        split_mode = "source_disjoint"
+        keep_candidates, bench_rows, source_stats = split_by_source_disjoint(
+            candidates,
+            bench_sources=config["BENCH_SOURCES"],
+        )
+    elif "speaker_disjoint" in config["FEATURES"]:
         split_mode = "speaker_disjoint"
         keep_candidates, bench_rows, speaker_stats = split_by_speaker_disjoint(
             candidates,
@@ -292,6 +330,11 @@ def build_manifest():
         )
     else:
         keep_candidates, bench_rows = split_by_sample_hash(candidates)
+
+    if not keep_candidates:
+        raise ValueError("Manifest would be empty after splitting; adjust SOURCES/BENCH_SOURCES or split settings")
+    if not bench_rows:
+        raise ValueError("Bench would be empty after splitting; adjust BENCH_SOURCES or split settings")
 
     # Determine caps per label on the kept set (LABEL_MAX + optional equalize_emos)
     per_label_counts = defaultdict(int)
@@ -336,7 +379,16 @@ def build_manifest():
         writer.writerows(bench_rows)
 
     print(f"[SUCCESS] Manifest created: {MANIFEST_CSV}")
-    if split_mode == "speaker_disjoint":
+    if split_mode == "source_disjoint":
+        print(
+            f"[INFO] Moved {len(bench_rows)} samples to {BENCH_CSV} "
+            f"via source-disjoint split (BENCH_SOURCES={sorted(config['BENCH_SOURCES'])})"
+        )
+        print("[INFO] Source split stats by dataset:")
+        for ds in sorted(source_stats.keys()):
+            s = source_stats[ds]
+            print(f"  {ds}: train={s['train']}, bench={s['bench']}")
+    elif split_mode == "speaker_disjoint":
         print(
             f"[INFO] Moved {len(bench_rows)} samples to {BENCH_CSV} "
             f"via speaker-disjoint split (BENCH_RATIO={config['BENCH_RATIO']:.2f})"
