@@ -2,6 +2,9 @@ import json
 import sys
 from pathlib import Path
 
+if __package__ in {None, ""}:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
 import torch
 
 from torch_pipelines.common.predict_labels import resolve_label_names
